@@ -1,0 +1,236 @@
+import { Link, useParams } from "react-router-dom";
+import { useWorkspace, useRecord } from "../../hooks/workspace";
+import {
+  Header,
+  Section,
+  List,
+  Badge,
+  Dot,
+  Form,
+  Field,
+  Options,
+  Pending,
+} from "../../components/common";
+export function Tickets() {
+  const { tickets } = useWorkspace();
+  return (
+    <>
+      <Header
+        title="Tickets"
+        sub="Review drafts, publish approved issues and verify fixes."
+      />
+      <List
+        items={tickets}
+        render={(t) => (
+          <div className="row">
+            <Link to={"/tickets/" + t.id}>{t.title}</Link>
+            <small>{t.client}</small>
+            <Badge value={t.priority} />
+            <Dot value={t.status} />
+          </div>
+        )}
+      />
+    </>
+  );
+}
+export function Ticket() {
+  const { id } = useParams(),
+    { me, act, api, busy, developers } = useWorkspace();
+  const base = "tickets/" + id;
+  const { item: t, error } = useRecord(base);
+  const { item: gh } = useRecord("integrations/github/status");
+  if (!t) return <Pending error={error} />;
+  const dev = t.assignments[0],
+    draft = ["draft", "review"].includes(t.status),
+    admin = me.role === "admin";
+  const target = t.repository || gh?.connection?.repository;
+  return (
+    <>
+      <Header title={t.title} sub={t.client + " · " + t.project}>
+        <Badge value={t.priority} />
+        <Dot value={t.status} />
+      </Header>
+      <div className="pair">
+        <article className="panel">
+          <div className="row">
+            <h3>Issue preview</h3>
+            <Link to={"/feedback/" + t.feedback_id}>Source</Link>
+          </div>
+          <p className="pre">{t.body}</p>
+        </article>
+        <div>
+          <article className="panel">
+            <h3>{dev?.name || "No recommended owner"}</h3>
+            {dev && <p>{dev.assignment_reason}</p>}
+            {t.github_issue_url && (
+              <a target="_blank" rel="noreferrer" href={t.github_issue_url}>
+                {t.repository} #{t.github_issue_number} · {t.sync_status}
+              </a>
+            )}
+            {t.github_id && (
+              <p>
+                Assigned on GitHub ·{" "}
+                {t.github_assignees?.join(", ") || "Unassigned"}
+              </p>
+            )}
+            {t.last_error && <p role="alert">{t.last_error}</p>}
+            {admin && t.approved_by && (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  act(() => api(base + "/sync", {}), "Issue synchronized")
+                }
+              >
+                Sync GitHub
+              </button>
+            )}
+            {draft && admin && (
+              <>
+                <details>
+                  <summary>Edit draft</summary>
+                  <Form submit={(d) => api(base, d, "PATCH")}>
+                    <Field label="Title" name="title" defaultValue={t.title} />
+                    <Field
+                      label="Body"
+                      name="body"
+                      area
+                      rows={14}
+                      defaultValue={t.body}
+                    />
+                  </Form>
+                </details>
+                {gh?.connection && target === gh.connection.repository ? (
+                  <Form
+                    label="Approve and publish"
+                    submit={(d) =>
+                      api(base + "/approve", {
+                        approved: true,
+                        reviewed: true,
+                        assign: !!d.assign,
+                      })
+                    }
+                  >
+                    <p>
+                      {gh.connection.private ? "Private" : "Public"} issue on{" "}
+                      <strong>{target}</strong>
+                    </p>
+                    {dev?.github_username && (
+                      <label className="check">
+                        <input type="checkbox" name="assign" />
+                        Assign to {dev.github_username}
+                      </label>
+                    )}
+                    <label className="check">
+                      <input required type="checkbox" />I reviewed the content
+                      and approve publishing this issue.
+                    </label>
+                  </Form>
+                ) : (
+                  <Link to="/integrations">Connect the project repository</Link>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm("Reject this draft?"))
+                      act(() => api(base + "/reject", {}), "Draft rejected");
+                  }}
+                >
+                  Reject draft
+                </button>
+              </>
+            )}
+            {!admin && draft && <p>Awaiting workspace admin review.</p>}
+          </article>
+          {["open", "closed", "verified", "confirmed"].includes(t.status) && (
+            <details>
+              <summary>Record resolution</summary>
+              <Form
+                label="Mark resolved"
+                submit={(d) =>
+                  api(base + "/resolve", {
+                    ...d,
+                    changed_components: d.changed_components
+                      .split(",")
+                      .map((x) => x.trim()),
+                  })
+                }
+              >
+                <Field label="Developer">
+                  <select name="developer_id" required>
+                    <Options
+                      rows={developers.filter((d) =>
+                        d.project_ids.includes(t.project_id),
+                      )}
+                    />
+                  </select>
+                </Field>
+                {Object.entries({
+                  root_cause: "Root cause",
+                  technical_explanation: "Technical explanation",
+                  resolution_description: "Fix",
+                  changed_components: "Changed components",
+                  testing_evidence: "Testing evidence",
+                  recurrence_info: "Recurrence notes",
+                }).map(([k, l]) => (
+                  <Field
+                    key={k}
+                    label={l}
+                    optional={k === "recurrence_info"}
+                    name={k}
+                  />
+                ))}
+              </Form>
+            </details>
+          )}
+          <Section title="Resolutions">
+            <List
+              items={t.resolutions}
+              render={(r) => (
+                <>
+                  <Badge
+                    value={
+                      r.client_confirmed
+                        ? "confirmed"
+                        : r.verified
+                          ? "verified"
+                          : "unverified"
+                    }
+                  />
+                  <p>{r.root_cause}</p>
+                  <p>{r.resolution_description}</p>
+                  <small>
+                    {r.testing_evidence} {r.verification_source}
+                  </small>
+                  {!r.verified && admin && (
+                    <Form
+                      label="Verify fix"
+                      submit={(d) => api("resolutions/" + r.id + "/verify", d)}
+                    >
+                      <Field
+                        label="Verification source"
+                        name="verification_source"
+                      />
+                    </Form>
+                  )}
+                  {admin && r.verified && !r.client_confirmed && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        act(
+                          () => api("resolutions/" + r.id + "/confirm", {}),
+                          "Confirmation recorded",
+                        )
+                      }
+                    >
+                      Record client confirmation
+                    </button>
+                  )}
+                </>
+              )}
+            />
+          </Section>
+        </div>
+      </div>
+    </>
+  );
+}
