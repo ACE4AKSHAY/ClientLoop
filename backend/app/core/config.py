@@ -1,0 +1,28 @@
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Config(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[3] / ".env", extra="ignore"
+    )
+    app_mode: Literal["local", "supabase"] = "supabase"
+    database_url: str
+    local_password: str = ""
+    allowed_origin: str = "http://127.0.0.1:5173"
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    hindsight_url: str = "https://api.hindsight.ai"
+    hindsight_api_key: str = ""
+    memory_provider: Literal["hindsight", "local"] = "hindsight"
+    github_repository: str = ""
+    github_organization_id: str = ""
+    github_token: str = ""
+    github_use_cli: bool = False
+
+
+cfg = Config()
