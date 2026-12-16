@@ -76,7 +76,7 @@ class Hindsight:
 
     def bank_missing(self):
         try:
-            self.call("", method="GET")
+            self.call("/stats", method="GET")
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 return True

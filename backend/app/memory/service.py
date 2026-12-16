@@ -89,6 +89,8 @@ def recall(db, cid, project, query, exclude=None, reflect=False):
         terms = set(re.findall(r"\w{4,}", query.lower()))
         docs = [m for m in rows if terms.intersection(re.findall(r"\w{4,}", m["content"].lower()))]
         return docs[:8], None
+    if not db.execute(base + " and m.status='retained' limit 1", args).fetchone():
+        return [], None
     provider = Hindsight(config["memory_bank_id"])
     facts, answer = provider.query(project, query, reflect)
     refs = []

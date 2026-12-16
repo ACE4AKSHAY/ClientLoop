@@ -11,3 +11,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * Memory • memory/service, memory/hindsight and API. Seven tests passed. Live synthetic Hindsight retain, recall and reflection returned matching document IDs. Removed the document and temporary bank. First two branches passed GitHub CI. Retention is independent of ticket publication.
 
 * Workflow • workflows, agents, runs endpoint. Nine tests passed including decision rules, memory-off path, repeated processing and paired extraction. The timing and scoring assumptions are documented in docs/agent-workflow.md.
+
+* GitHub • integration client, ticket endpoints, local seed. Ten tests passed. Fixed cold-bank retrieval and UUID redaction during live QA. The real API created issue #1 on ACE4AKSHAY/ClientLoop. A second approval returned the same ID and sync confirmed open with one remote issue. Synthetic Rahul has no GitHub identity, so issue #1 was left unassigned.

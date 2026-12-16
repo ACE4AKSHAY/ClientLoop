@@ -63,7 +63,7 @@ Treat ambiguous or non-actionable input as other with low confidence and review=
 def minimize(text):
     text = re.sub(r"(?i)\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b", "[email]", text)
     return re.sub(
-        r"(?i)(?:\b(?:gsk_|hsk_|ghp_|github_pat_|sk-)[\w-]+|(?:password|bearer|token|api[_ -]?key)\s*[:= ]+\S+|\+?\d[\d ()-]{9,}\d)",
+        r"(?i)(?:\b(?:gsk_|hsk_|ghp_|github_pat_|sk-)[\w-]+|(?:password|bearer|token|api[_ -]?key)\s*[:= ]+\S+|(?<![\w-])\+?\d[\d ()-]{9,}\d(?![\w-]))",
         "[redacted]",
         text,
     )
