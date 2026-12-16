@@ -9,3 +9,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * Intake • schemas/intake, endpoints/intake and agents/extraction. Five tests passed. A real Groq extraction classified the dashboard bug but initially missed a promise. Clarified the quote instruction and verified one commitment on a repeat run. Browser inbox follows on the dashboard branch.
 
 * Memory • memory/service, memory/hindsight and API. Seven tests passed. Live synthetic Hindsight retain, recall and reflection returned matching document IDs. Removed the document and temporary bank. First two branches passed GitHub CI. Retention is independent of ticket publication.
+
+* Workflow • workflows, agents, runs endpoint. Nine tests passed including decision rules, memory-off path, repeated processing and paired extraction. The timing and scoring assumptions are documented in docs/agent-workflow.md.
