@@ -12,6 +12,13 @@ def render(f, issue, docs, recur, priority, devs):
     criteria = (
         issue["expected"] or "Confirm intended behavior with the reporter and document the result."
     )
+    links = sorted(
+        {
+            f"#{m['metadata']['issue_number']}"
+            for m in docs
+            if str(m["feedback_id"]) in recur["feedback_ids"] and m["metadata"].get("issue_number")
+        }
+    )
     title = issue["summary"][:180]
     lines = [
         f"**{f['client']} · {f['project']}**",
@@ -24,7 +31,7 @@ def render(f, issue, docs, recur, priority, devs):
         priority["reason"],
         "## Historical context",
         recur["kind"].capitalize() + ". " + recur["reason"],
-        "Related tickets — " + (", ".join(recur["ticket_ids"]) or "None retrieved"),
+        "Related tickets — " + (", ".join(links + recur["ticket_ids"]) or "None retrieved"),
         *[("- " + x) for x in evidence],
         "## Suggested owner",
         owner["name"] + " — " + owner["reason"] if owner else "Unassigned. Check availability.",
@@ -37,5 +44,6 @@ def render(f, issue, docs, recur, priority, devs):
     return {
         "title": minimize(title).replace("@", "＠"),
         "body": minimize("\n\n".join(lines)).replace("@", "＠"),
-        "sections": len(lines),
+        "sections": sum(x.startswith("## ") for x in lines),
+        "evidence_count": len(evidence),
     }

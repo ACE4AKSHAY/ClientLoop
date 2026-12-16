@@ -1,5 +1,13 @@
 # ClientLoop delivery log
 
+## Current handoff
+
+The local demo uses password sign-in, PostgreSQL, Groq, Hindsight and a single GitHub sandbox. The live cloud database is provisioned separately. Hosted OAuth is deferred. The hosted API and web app have configuration files and no public deployment. Use [the walkthrough](docs/user-guide.md) with synthetic inputs and [the test report](docs/testing.md) to reproduce the comparison. Before hosting, enable a sign-in provider, provision membership, deploy the API and web app, and test the full sign-in and sign-out cycle.
+
+The team still needs to choose licensing terms. A real GitHub assignee, automatic cleanup of expired provider data, production-scale jobs and broad accuracy studies remain outside the verified demo. For a file-by-file change list use `git diff --name-status 1e60b91...HEAD`. Use `git log --first-parent --oneline` to inspect the branch merges.
+
+## Phase history
+
 Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstream source. See docs/product-requirements.md for phase gates.
 
 * Audit complete. Preserved the existing package tree and contributor credits. Added the architecture, risk register and branch plan in docs. Supabase project created, database confirmed empty before migration. No live application evidence yet.
@@ -17,3 +25,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * Client intelligence • outcomes, settings, seed and tests. Eleven tests passed including future recall and confirmation gates. Live demo retained Rahul’s verified fix, then the fifth report returned two matching complaints, one resolution and a possible regression. One paired run used 1,264 shared tokens and returned 0 versus 5 documents. Both recommended high priority and Rahul, with ranking confidence 0.51 versus 0.97. This is an example, not a benchmark.
 
 * Dashboard • apps/web and browser CI. Production build, three Vitest checks and a real Playwright run passed with a separate local database, local lexical memory and live Groq. Checked desktop 1536x1024, 1366x900 and mobile 390x844. Verified navigation, evidence, creation, intake, draft, filtering and timeline. Cloud login still needs OAuth configuration.
+
+* Testing • Added contract tests, scripts/evaluate.py, scripts/init_local.py, setup and operator docs, deployment manifests and a Docker Compose CI job. Seventeen backend tests, three frontend tests, the production build and live Groq browser test passed locally. A fresh database reproduced two matching reports, one verified fix and the medium to high priority change with real Hindsight. Docker is unavailable on the Windows host. Check the Backend workflow for the Linux Compose result.

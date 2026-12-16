@@ -94,10 +94,14 @@ def persist(state: RunState):
 
 def retain(state: RunState):
     f = state["feedback"]
-    item = state["issues"][0]
     with session(state["subject"]) as (db, _):
-        if not item["review"] and not state["decisions"][0]["recurrence"]["link_to"]:
-            meta = {"feature": item["feature"], "fingerprint": fingerprint(f["original_content"])}
+        if not any(i["review"] for i in state["issues"]) and not all(
+            d["recurrence"]["link_to"] for d in state["decisions"]
+        ):
+            meta = {
+                "feature": " ".join(i["feature"] for i in state["issues"]),
+                "fingerprint": fingerprint(f["original_content"]),
+            }
             stage(db, f, "feedback", f["id"], "Reported by client: " + f["original_content"], meta)
             for p in db.execute(
                 "select * from client_promises where source_feedback_id=%s and status='pending'",

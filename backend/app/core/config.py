@@ -26,3 +26,10 @@ class Config(BaseSettings):
 
 
 cfg = Config()
+if cfg.app_mode == "supabase":
+    if not cfg.supabase_url.startswith("https://") or not cfg.supabase_publishable_key.startswith(
+        "sb_publishable_"
+    ):
+        raise RuntimeError("Configure the Supabase URL and publishable key.")
+    if cfg.memory_provider != "hindsight":
+        raise RuntimeError("Hosted mode requires Hindsight.")

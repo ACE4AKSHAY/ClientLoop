@@ -24,7 +24,7 @@ def retrieve(state: RunState):
         )
         for doc in docs:
             row = db.execute(
-                """select t.id,t.status,t.github_issue_number,a.developer_id from tickets t left join assignments a on a.ticket_id=t.id
+                """select t.id,t.status,t.github_issue_number,a.developer_id from tickets t left join assignments a on a.ticket_id=t.id and a.approved_by is not null
                 where t.feedback_id=%s order by t.created_at desc limit 1""",
                 (doc["feedback_id"],),
             ).fetchone()
@@ -43,7 +43,7 @@ def assess_cases(state: RunState):
     with session(state["subject"]) as (db, _):
         devs = db.execute(
             """select d.*,p.repo_owner,(select count(*) from assignments a join tickets t on t.id=a.ticket_id
-           where a.developer_id=d.id and t.status='open') open_count from developer_projects p
+           where a.developer_id=d.id and a.approved_by is not null and t.status='open') open_count from developer_projects p
            join developers d on d.id=p.developer_id where p.project_id=%s""",
             (f["project_id"],),
         ).fetchall()
@@ -51,7 +51,8 @@ def assess_cases(state: RunState):
     def decide(docs):
         out = []
         for issue in state["issues"]:
-            rec = analyze(issue, f["original_content"], docs)
+            current = f["original_content"] if len(state["issues"]) == 1 else issue["description"]
+            rec = analyze(issue, current, docs)
             priority = assess(issue, rec)
             choices = rank(issue, devs, docs, rec)
             ticket = render(f, issue, docs, rec, priority, choices)

@@ -6,7 +6,6 @@ import {
   Section,
   Pending,
   Badge,
-  Empty,
   List,
   Field,
   date,
@@ -97,7 +96,9 @@ function Decision({ d, docs, heading, ms }) {
       <h2>{d.ticket.title}</h2>
       <dl>
         <dt>Evidence</dt>
-        <dd>{docs.length} records</dd>
+        <dd>
+          {docs.length} {docs.length === 1 ? "record" : "records"}
+        </dd>
         <dt>Recurrence</dt>
         <dd>
           {r.kind} · {r.score}
@@ -136,14 +137,19 @@ function Decision({ d, docs, heading, ms }) {
 }
 export function Run({ rid, embedded }) {
   const { id } = useParams();
-  const { refresh, navigate, api, act, busy } = useWorkspace();
+  const { refresh, navigate, api, act, busy, tickets } = useWorkspace();
+  const [refreshError, setRefreshError] = useState("");
   const { item: r, error } = useRecord("agent-runs/" + (rid || id));
   useEffect(() => {
-    if (!embedded && r?.completed_at) refresh().catch(() => {});
+    if (!embedded && r?.completed_at)
+      refresh().catch((e) => setRefreshError(e.message));
   }, [r?.completed_at, embedded]);
   if (!r) return <Pending error={error} />;
   const x = r.result,
     paired = r.experiment;
+  const existing = paired
+    ? tickets.filter((ticket) => ticket.feedback_id === r.feedback_id)
+    : [];
   return (
     <>
       {!embedded && (
@@ -154,6 +160,7 @@ export function Run({ rid, embedded }) {
           <Link to={"/feedback/" + r.feedback_id}>View feedback</Link>
         </Header>
       )}
+      {refreshError && <p role="alert">{refreshError}</p>}
       {r.error_details && (
         <p role="alert">{r.error_details}. Review the feedback and retry.</p>
       )}
@@ -192,7 +199,16 @@ export function Run({ rid, embedded }) {
                 Review ticket {i + 1}
               </Link>
             ))}
-            {paired && (
+            {existing.map((ticket) => (
+              <Link
+                key={ticket.id}
+                className="btn"
+                to={"/tickets/" + ticket.id}
+              >
+                View ticket · {ticket.title}
+              </Link>
+            ))}
+            {paired && existing.length === 0 && (
               <button
                 disabled={busy}
                 onClick={() =>

@@ -1,0 +1,13 @@
+# Access and data handling
+
+Supabase sign-in is checked through the project's Auth user endpoint. Client-provided organization IDs, roles and profile metadata cannot grant membership. The service resolves auth_user_id under a self-read policy, then applies the resulting scope with transaction-local database settings. Local mode uses a generated password, expiring server sessions and a single seeded workspace. Do not deploy local mode publicly.
+
+Admin operations include changing integration destinations, managing developer availability, verifying fixes, recording customer confirmation, setting memory policy, deleting memory and approving publication. The backend binds the GitHub destination to one workspace. Agents cannot approve a draft, change policy or execute tools. The first version limits sign-in and API traffic in process. Hosted deployments need platform request limits and appropriate operational monitoring.
+
+Feedback is untrusted. The original stays in the database. Provider prompts remove common emails, phone numbers and credential patterns. This filter is incomplete. Use synthetic data for the hackathon. Do not paste confidential messages. Generated drafts may contain client details and Markdown. Review every line before publication. Secrets belong in server environment variables. No management key is required in the browser.
+
+Deleting a memory removes its provider document and provenance row. It does not erase original feedback, old run snapshots, records already posted on GitHub or backups. Expired items are excluded from new decisions. Pending delivery and manual deletions should be reviewed by an operator. Hindsight, Groq, Supabase and GitHub have independent data policies.
+
+## Limits before real customer use
+
+Use separate production credentials, replace any key previously shared in a screenshot, restrict origins, validate OAuth redirects and test data handling and backup recovery. A single API instance is suitable for the demo. Background tasks and local sessions are process-bound. Terminal audit rows are protected from edits by the application role. Hosting, backups and account recovery require separate operational review.
