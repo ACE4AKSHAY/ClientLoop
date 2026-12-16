@@ -24,4 +24,16 @@ jobs:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt
       - run: python scripts/migrate.py
-      - run: cd backend && ruff check app tests && pytest -q
+      - run: ruff check backend/app backend/tests scripts
+      - run: cd backend && pytest -q
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/init_local.py
+      - run: docker compose up --build --detach api
+      - run: docker compose run --rm --no-deps migrate python scripts/seed.py
+      - run: curl --fail --retry 6 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
+      - if: always()
+        run: docker compose down --volumes

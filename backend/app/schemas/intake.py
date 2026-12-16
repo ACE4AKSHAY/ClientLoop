@@ -50,3 +50,8 @@ class Intake(BaseModel):
     original_content: str = Field(min_length=2, max_length=12000)
     external_reference: str | None = Field(default=None, max_length=512)
     attachments: list[Name] = Field(default_factory=list, max_length=10)
+
+
+class Capacity(Form):
+    available: bool
+    workload: int = Field(ge=0, le=1000)

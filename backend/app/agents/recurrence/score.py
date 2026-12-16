@@ -117,5 +117,5 @@ def analyze(issue, content, docs, weights=Weights()):
         "ticket_ids": tickets,
         "resolution_ids": fixes,
         "link_to": duplicate,
-        "reason": f"{len(ids)} matching reports, {len(fixes)} verified fixes. A shared symptom alone does not prove a shared cause.",
+        "reason": f"Matching reports: {len(ids)}. Verified fixes: {len(fixes)}. Confirm the cause before reusing a fix.",
     }

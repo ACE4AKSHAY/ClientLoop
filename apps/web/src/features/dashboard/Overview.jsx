@@ -13,6 +13,11 @@ import { InboxTable } from "../feedback/Inbox";
 import { Activities } from "../../components/Activities";
 export default function Overview() {
   const { clients, feedback, tickets, promises, runs } = useWorkspace();
+  const highPriority = tickets.filter(
+    (t) =>
+      ["high", "critical"].includes(t.priority) &&
+      ["draft", "review", "open"].includes(t.status),
+  ).length;
   const metrics = [
     [Users, "Clients", clients.length, "clients"],
     [MessageSquare, "Feedback", feedback.length, "feedback"],
@@ -79,21 +84,18 @@ export default function Overview() {
       <Section title="Recent feedback" to="/feedback" link="View inbox">
         <InboxTable rows={feedback.slice(0, 3)} />
       </Section>
-      <Section title="Recent Agent activity">
+      <Section title="Recent agent activity">
         <Activities rows={runs.slice(0, 3)} />
       </Section>
       <section className="row">
         <Link to="/tickets">
-          {
-            tickets.filter(
-              (t) =>
-                ["high", "critical"].includes(t.priority) &&
-                ["draft", "review", "open"].includes(t.status),
-            ).length
-          }{" "}
-          high-priority tickets
+          {highPriority} high-priority{" "}
+          {highPriority === 1 ? "ticket" : "tickets"}
         </Link>
-        <Link to="/activity">{repeats.size} recurring complaints</Link>
+        <Link to="/activity">
+          {repeats.size} recurring{" "}
+          {repeats.size === 1 ? "complaint" : "complaints"}
+        </Link>
       </section>
     </>
   );

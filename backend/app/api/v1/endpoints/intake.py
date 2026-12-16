@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.repositories.db import audit, one
-from app.schemas.intake import Client, Contact, Developer, Intake, Project
+from app.schemas.intake import Capacity, Client, Contact, Developer, Intake, Project
 from app.security.auth import admin, workspace
 
 router = APIRouter()
@@ -98,7 +98,7 @@ def projects(state=Depends(workspace)):
 
 DEV = """select d.*,array(select project_id from developer_projects where developer_id=d.id) as project_ids,
 (select count(*) from resolutions where developer_id=d.id and verified) verified_count,
-(select count(*) from assignments a join tickets t on t.id=a.ticket_id where a.developer_id=d.id and t.status='open') active_tickets
+(select count(*) from assignments a join tickets t on t.id=a.ticket_id where a.developer_id=d.id and a.approved_by is not null and t.status='open') active_tickets
 from developers d"""
 
 
@@ -207,3 +207,17 @@ def create_feedback(data: Intake, state=Depends(workspace)):
     )
     audit(db, a, "submitted", "feedback", f["id"])
     return f
+
+
+@router.patch("/developers/{did}")
+def capacity(did: UUID, data: Capacity, state=Depends(admin)):
+    db, a = state
+    result = one(
+        db,
+        "update developers set workload=%s,available=%s where id=%s returning *",
+        data.workload,
+        data.available,
+        did,
+    )
+    audit(db, a, "capacity updated", "developer", did)
+    return result

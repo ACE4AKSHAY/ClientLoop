@@ -87,7 +87,7 @@ export function Developers() {
 }
 export function Person() {
   const { id } = useParams(),
-    { projects } = useWorkspace();
+    { projects, api, me } = useWorkspace();
   const { item: d, error } = useRecord("developers/" + id);
   if (!d) return <Pending error={error} />;
   return (
@@ -97,6 +97,37 @@ export function Person() {
         {d.github_username || "No GitHub mapping"} · Workload{" "}
         {d.active_tickets + d.workload} · {d.available ? "Available" : "Away"}
       </p>
+      {me.role === "admin" && (
+        <details>
+          <summary>Update availability</summary>
+          <Form
+            key={d.workload + ":" + d.available}
+            submit={(v) =>
+              api(
+                "developers/" + id,
+                { workload: Number(v.workload), available: !!v.available },
+                "PATCH",
+              )
+            }
+          >
+            <Field
+              label="Other active tasks"
+              name="workload"
+              type="number"
+              min="0"
+              defaultValue={d.workload}
+            />
+            <label className="check">
+              <input
+                name="available"
+                type="checkbox"
+                defaultChecked={d.available}
+              />{" "}
+              Available for new work
+            </label>
+          </Form>
+        </details>
+      )}
       <Section title="Projects">
         <List
           items={projects.filter((p) => d.project_ids.includes(p.id))}

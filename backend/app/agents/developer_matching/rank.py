@@ -36,7 +36,11 @@ def rank(issue, developers, evidence, recur):
         if previous:
             parts.append("prior ticket owner")
         if proven:
-            parts.append(f"{len(proven)} verified related fix(es)")
+            parts.append(
+                "verified a related fix"
+                if len(proven) == 1
+                else f"verified {len(proven)} related fixes"
+            )
         results.append(
             {
                 "id": did,
