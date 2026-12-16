@@ -5,3 +5,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * Audit complete. Preserved the existing package tree and contributor credits. Added the architecture, risk register and branch plan in docs. Supabase project created, database confirmed empty before migration. No live application evidence yet.
 
 * Foundation • database/migrations, scripts/migrate.py, backend/app and workflow. Applied core SQL locally twice and once in hosted Supabase (18 app tables, no security advisor findings). Ruff and two authentication and RLS tests passed on a separate PostgreSQL database. Supabase OAuth still needs provider setup.
+
+* Intake • schemas/intake, endpoints/intake and agents/extraction. Five tests passed. A real Groq extraction classified the dashboard bug but initially missed a promise. Clarified the quote instruction and verified one commitment on a repeat run. Browser inbox follows on the dashboard branch.
