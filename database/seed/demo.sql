@@ -50,3 +50,52 @@ begin
  on conflict do nothing;
  end loop;
 end $$;
+
+-- Historical fixtures are internal only. No invented GitHub IDs or issue links.
+do $$
+declare
+ org uuid:='10000000-0000-4000-8000-000000000002';
+ actor uuid:='10000000-0000-4000-8000-000000000003';
+ source feedback%rowtype;
+ developer uuid;
+ tid uuid;
+ rid uuid;
+ feature text;
+ title text;
+ fix text;
+ cause text;
+ j integer;
+begin
+ foreach j in array array[1,6] loop
+ select * into strict source from feedback where id=md5('feedback'||j)::uuid;
+ if exists(select 1 from tickets where feedback_id=source.id) then continue; end if;
+ developer:=md5(case when j=1 then 'developer1' else 'developer2' end)::uuid;
+ tid:=md5('ticket'||j)::uuid;
+ rid:=md5('resolution'||j)::uuid;
+ feature:=case when j=1 then 'dashboard' else 'payments' end;
+ title:=case when j=1 then 'Dashboard loads slowly' else 'Payment gateway timeout' end;
+ cause:=case when j=1 then 'Full scan on order totals' else 'Checkout timeout too short' end;
+ fix:=case when j=1 then 'Rahul fixed slow dashboard order totals by adding a compound index.' else 'Meera adjusted the payment gateway timeout and verified reconciliation.' end;
+ insert into extracted_issues(id,organization_id,feedback_id,category,feature,summary,severity,urgency,confidence,structured_data)
+ values(md5('issue'||j)::uuid,org,source.id,'bug',feature,title,'medium','medium',1,jsonb_build_object('feature',feature,'summary',title));
+ insert into tickets(id,organization_id,feedback_id,issue_id,title,body,priority,status,created_at,dedup_key)
+ values(tid,org,source.id,md5('issue'||j)::uuid,title,source.original_content,'medium','verified',source.submitted_at,encode(sha256(convert_to(source.id::text||':0','UTF8')),'hex'));
+ insert into assignments(id,organization_id,ticket_id,developer_id,assignment_reason,recommendation_confidence,approved_by)
+ values(md5('assignment'||j)::uuid,org,tid,developer,'Demo project owner',1,actor);
+ insert into resolutions(id,organization_id,ticket_id,developer_id,root_cause,technical_explanation,resolution_description,changed_components,testing_evidence,verified,verified_by,verification_source,verified_at,resolved_at)
+ values(rid,org,tid,developer,cause,cause,fix,array[feature],'Synthetic regression check',true,actor,'Demo QA fixture',source.submitted_at+interval '6 hours',source.submitted_at+interval '4 hours');
+ insert into memories(id,organization_id,client_id,project_id,feedback_id,source_id,category,content,metadata,occurred_at,created_at)
+ values(md5('fix'||j)::uuid,org,source.client_id,source.project_id,source.id,rid,'resolution','Verified fix. '||fix,
+ jsonb_build_object('feature',feature,'developer_id',developer,'root_cause',cause),source.submitted_at+interval '6 hours',source.submitted_at+interval '6 hours');
+ update feedback set processing_status='resolved' where id=source.id;
+ end loop;
+ insert into client_promises(id,organization_id,client_id,project_id,description,responsible_user_id,deadline,status,source_feedback_id)
+ values(md5('promise3')::uuid,org,md5('client1')::uuid,md5('project1')::uuid,'Send the dashboard performance report',actor,'2026-12-12','pending',md5('feedback3')::uuid) on conflict do nothing;
+ foreach j in array array[1,2,3,4,6] loop
+ select * into strict source from feedback where id=md5('feedback'||j)::uuid;
+ insert into memories(id,organization_id,client_id,project_id,feedback_id,source_id,category,content,metadata,occurred_at,created_at)
+ values(md5('mem'||j)::uuid,org,source.client_id,source.project_id,source.id,case when j=3 then md5('promise3')::uuid else source.id end,
+ case j when 2 then 'preference' when 3 then 'promise' else 'feedback' end,source.original_content,
+ jsonb_build_object('feature',case when j=6 then 'payments' else 'dashboard' end),source.submitted_at,source.submitted_at) on conflict do nothing;
+ end loop;
+end $$;
