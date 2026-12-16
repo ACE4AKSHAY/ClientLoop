@@ -77,6 +77,7 @@ def recall(db, cid, project, query, exclude=None, reflect=False):
     one(db, "select id from projects where client_id=%s and id=%s", cid, project)
     base = """select m.* from memories m where m.client_id=%s and m.project_id=%s
           and m.feedback_id is distinct from %s and m.created_at>now()-make_interval(days=>%s)
+          and (m.category<>'promise' or exists(select 1 from client_promises p where p.id=m.source_id and p.status='pending'))
           and (m.category<>'resolution' or exists(select 1 from resolutions r where r.id=m.source_id and r.verified))"""
     args = (cid, project, exclude, config["retention_days"])
     query = minimize(query)
