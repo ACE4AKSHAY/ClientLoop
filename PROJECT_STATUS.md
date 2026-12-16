@@ -1,0 +1,7 @@
+# ClientLoop delivery log
+
+Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstream source. See docs/product-requirements.md for phase gates.
+
+* Audit complete. Preserved the existing package tree and contributor credits. Added the architecture, risk register and branch plan in docs. Supabase project created, database confirmed empty before migration. No live application evidence yet.
+
+* Foundation • database/migrations, scripts/migrate.py, backend/app and workflow. Applied core SQL locally twice and once in hosted Supabase (18 app tables, no security advisor findings). Ruff and two authentication and RLS tests passed on a separate PostgreSQL database. Supabase OAuth still needs provider setup.

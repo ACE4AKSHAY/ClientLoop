@@ -1,0 +1,27 @@
+name: Backend
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      MIGRATION_DATABASE_URL: postgresql://postgres:disposable@127.0.0.1:5432/postgres
+      DATABASE_URL: postgresql://clientloop_app:disposable@127.0.0.1:5432/postgres
+      APP_MODE: local
+      LOCAL_PASSWORD: disposable-test-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - run: python scripts/migrate.py
+      - run: cd backend && ruff check app tests && pytest -q
