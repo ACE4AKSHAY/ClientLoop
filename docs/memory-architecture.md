@@ -16,6 +16,6 @@ To share a general engineering lesson, an admin must review a separate note on a
 
 ## Reading a search result
 
-Reflection is shown only if every returned fact maps to a valid, visible, retained source within the result limit. Malformed or missing references suppress the generated answer. Valid source documents remain available. Changing the project, question, search mode or retention policy clears earlier results.
+[Hindsight reflection](https://docs.hindsight.ai/api-reference/reflect/) requests only world and experience facts with source references. Mental models are excluded. A response citing a directive or mental model cannot be reconciled with the local document ledger, so the app withholds that explanation. Reflection is shown only if every returned fact maps to a valid, visible, retained source within the result limit. Malformed or missing references suppress the generated answer. Valid source documents remain available. Changing the project, question, search mode or retention policy clears earlier results.
 
 A promise quoted during extraction takes its time from the original message. A commitment entered by hand takes the time of entry and includes the operator-supplied deadline, if any. Sync pending delivers the record. Completing the promise excludes it from future decisions. When the assignee belongs to the team but their profile is private, the tracker displays “Assigned to a teammate” and hides the claim action.
