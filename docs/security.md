@@ -13,3 +13,9 @@ Deleting a memory removes its provider document and provenance row. It does not 
 Use separate production credentials, replace any key previously shared in a screenshot, restrict origins, validate OAuth redirects and test data handling and backup recovery. A single API instance is suitable for the demo. Background tasks and local sessions are process-bound. Terminal audit rows are protected from edits by the application role. Hosting, backups and account recovery require separate operational review.
 
 The API bounds request data before parsing, including streaming bodies. The local server uses the socket address. Configure TRUSTED_PROXY_HOPS only behind a trusted ingress that appends a verified client address, counting from the right. The Render example assumes one such hop and disables Uvicorn header rewriting. Verify with two clients before hosting and adjust the hop count to the actual proxy chain. Use one API process per database for interrupted-run recovery.
+
+## Optional GitHub access to the local demo
+
+A blank LOCAL_GITHUB_ID disables this path. To opt in, set the numeric account ID from `gh api user --jq .id`, the Supabase URL and its publishable key in the ignored local .env. Register the GitHub provider as in [deployment](deployment.md), using the Supabase callback and exactly `http://127.0.0.1:5173/` as the local return address. Restart the API. The browser uses the [PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow) and tab-scoped storage. Complete sign-in in the same tab.
+
+The API asks Supabase Auth to validate each session. Only the allowlisted [GitHub identity](https://supabase.com/docs/guides/auth/identities) can open the seeded demo account. User-editable metadata and names have no role. Hosted mode always maps the authenticated UUID to a database membership and rejects local password login. Keep the OAuth client secret in Supabase. GitHub sign-in never grants issue publishing permissions.

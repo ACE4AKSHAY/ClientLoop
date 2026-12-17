@@ -86,10 +86,11 @@ def health():
 
 @app.get("/api/v1/config")
 def config():
+    github = cfg.app_mode == "supabase" or bool(cfg.local_github_id)
     return {
         "mode": cfg.app_mode,
-        "url": cfg.supabase_url if cfg.app_mode == "supabase" else None,
-        "key": cfg.supabase_publishable_key if cfg.app_mode == "supabase" else None,
+        "url": cfg.supabase_url if github else None,
+        "key": cfg.supabase_publishable_key if github else None,
     }
 
 

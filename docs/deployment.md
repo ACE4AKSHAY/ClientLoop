@@ -17,6 +17,8 @@ select org.id, '<verified auth user UUID>'::uuid, '<name>', '<email>', 'admin' f
 
 A session without membership receives 403. Never trust profile metadata for access. Keep synthetic seeds local.
 
+For a local OAuth rehearsal use [the optional local setup](security.md) with the loopback URL. Before launch, replace that Site URL with the team's HTTPS origin, review allowed redirects and remove local redirects from production. Do not set LOCAL_GITHUB_ID or LOCAL_PASSWORD on hosted services. The GitHub provider credential and issue-writing credential serve separate purposes.
+
 ## Render API
 
 Use the repository's render.yaml blueprint or configure the service manually. Confirm the free plan and desired commit before deploying.

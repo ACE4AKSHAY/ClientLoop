@@ -169,3 +169,34 @@ test("inspect a saved comparison and its source at mobile width", async ({
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
 });
+
+test("optional GitHub sign-in starts PKCE and retains local access", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/config", (route) =>
+    route.fulfill({
+      json: {
+        mode: "local",
+        url: "https://clientloop.example.test",
+        key: "sb_publishable_example",
+      },
+    }),
+  );
+  await page.route("https://clientloop.example.test/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "Sign-in request received",
+    }),
+  );
+  await page.goto("/");
+  await expect(page.getByLabel("Local demo password")).toBeVisible();
+  await page.getByRole("button", { name: "Continue with GitHub" }).click();
+  await page.waitForURL("https://clientloop.example.test/**");
+  const url = new URL(page.url());
+  expect(url.pathname).toBe("/auth/v1/authorize");
+  expect(url.searchParams.get("provider")).toBe("github");
+  expect(url.searchParams.get("code_challenge_method")?.toLowerCase()).toBe(
+    "s256",
+  );
+  expect(url.searchParams.get("redirect_to")).toBe("http://127.0.0.1:5174/");
+});

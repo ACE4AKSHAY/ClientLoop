@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, start, login, logout, loadData } from "../services/api";
+import {
+  api,
+  start,
+  login,
+  loginWithGitHub,
+  logout,
+  loadData,
+} from "../services/api";
 import { Workspace } from "../hooks/workspace";
 import { Pending } from "../components/common";
 import Shell, { Brand } from "../layouts/Shell";
@@ -22,6 +29,7 @@ export default function App() {
     start()
       .then(async (state) => {
         setAuth(state);
+        if (state.error) fail(state.error);
         if (state.authenticated) await refresh();
       })
       .catch((e) => fail(e.message));
@@ -60,25 +68,42 @@ export default function App() {
         <div>
           <Brand />
           <h1>Sign in</h1>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              fail("");
-              try {
-                await login(new FormData(e.currentTarget).get("password"));
-                if (auth.mode === "local") {
+          {error && <p role="alert">{error}</p>}
+          {auth.github && (
+            <button
+              disabled={busy}
+              className="primary github-login"
+              onClick={async () => {
+                setBusy(true);
+                fail("");
+                try {
+                  await loginWithGitHub();
+                } catch (err) {
+                  fail(err.message);
+                  setBusy(false);
+                }
+              }}
+            >
+              Continue with GitHub
+            </button>
+          )}
+          {auth.mode === "local" && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                fail("");
+                try {
+                  await login(new FormData(e.currentTarget).get("password"));
                   setAuth({ ...auth, authenticated: true });
                   await refresh();
+                } catch (err) {
+                  fail(err.message);
+                } finally {
+                  setBusy(false);
                 }
-              } catch (err) {
-                fail(err.message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {auth.mode === "local" ? (
+              }}
+            >
               <label>
                 Local demo password
                 <input
@@ -88,14 +113,11 @@ export default function App() {
                   required
                 />
               </label>
-            ) : null}
-            {error && <p role="alert">{error}</p>}
-            <button disabled={busy} className="primary">
-              {auth.mode === "local"
-                ? "Open workspace"
-                : "Continue with GitHub"}
-            </button>
-          </form>
+              <button disabled={busy} className={auth.github ? "" : "primary"}>
+                Open workspace
+              </button>
+            </form>
+          )}
         </div>
       </main>
     );

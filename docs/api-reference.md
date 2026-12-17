@@ -1,6 +1,6 @@
 # HTTP API
 
-Start the API and open /docs for the generated schema or /openapi.json for clients. Routes below are relative to /api/v1. Use Authorization with a Bearer access token. Health is available at /health. Public config returns the sign-in mode and, for Supabase only, the project URL and publishable key. Local login takes a password. Hosted mode validates Supabase Auth sessions remotely.
+Start the API and open /docs for the generated schema or /openapi.json for clients. Routes below are relative to /api/v1. Use Authorization with a Bearer access token. Health is available at /health. Public config returns the sign-in mode and, when GitHub login is enabled, the project URL and publishable key. Local login takes a password. Hosted mode validates Supabase Auth sessions remotely.
 
 | Resource | Routes |
 | --- | --- |
