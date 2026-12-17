@@ -44,6 +44,7 @@ function Bank({ id }) {
   const { api, act, busy, me, projects } = useWorkspace(),
     base = "clients/" + id + "/memory";
   const { item, error } = useRecord(base);
+  const [shared, setShared] = useState(false);
   const [result, setResult] = useState(null),
     [sync, setSync] = useState(null);
   if (!item) return <Pending error={error} />;
@@ -118,7 +119,11 @@ function Bank({ id }) {
           label="Retrieve evidence"
           submit={async (d) =>
             setResult(
-              await api(base + "/recall", { ...d, reflect: !!d.reflect }),
+              await api(base + "/recall", {
+                ...d,
+                shared,
+                reflect: !shared && !!d.reflect,
+              }),
             )
           }
         >
@@ -134,7 +139,18 @@ function Bank({ id }) {
               placeholder="Which fix helped last time?"
             />
           </div>
-          {provider === "hindsight" && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={shared}
+              onChange={(e) => {
+                setShared(e.target.checked);
+                setResult(null);
+              }}
+            />{" "}
+            Search only approved team lessons
+          </label>
+          {provider === "hindsight" && !shared && (
             <label className="check">
               <input type="checkbox" name="reflect" />
               Include Hindsight reflection
@@ -149,9 +165,13 @@ function Bank({ id }) {
           )}
           <List
             items={result.documents}
-            render={(m) => (
-              <Link to={"/feedback/" + m.feedback_id}>{m.content}</Link>
-            )}
+            render={(m) =>
+              m.category === "shared" ? (
+                <p>Team lesson · {m.content}</p>
+              ) : (
+                <Link to={"/feedback/" + m.feedback_id}>{m.content}</Link>
+              )
+            }
           />
         </Section>
       )}

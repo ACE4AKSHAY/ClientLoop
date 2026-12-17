@@ -210,6 +210,39 @@ export function Ticket() {
                   <small>
                     {r.testing_evidence} {r.verification_source}
                   </small>
+                  {r.verified && admin && (
+                    <details>
+                      <summary>Share a technical lesson with the team</summary>
+                      <Form
+                        resetOnSuccess
+                        label="Save team note"
+                        submit={(d) =>
+                          api("clients/" + t.client_id + "/memory/notes", {
+                            ...d,
+                            reviewed: !!d.reviewed,
+                            category: "shared",
+                            feedback_id: t.feedback_id,
+                            resolution_id: r.id,
+                          })
+                        }
+                      >
+                        <Field
+                          label="General lesson without client details"
+                          name="content"
+                          area
+                          maxLength={600}
+                        />
+                        <label className="check">
+                          <input required type="checkbox" name="reviewed" />I
+                          removed names, private data and identifiers.
+                        </label>
+                        <small>
+                          One team note per fix. Deliver it using Sync pending
+                          in Memory explorer.
+                        </small>
+                      </Form>
+                    </details>
+                  )}
                   {!r.verified && admin && (
                     <Form
                       label="Verify fix"

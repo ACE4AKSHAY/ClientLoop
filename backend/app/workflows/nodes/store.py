@@ -103,6 +103,28 @@ def retain(state: RunState):
                 "fingerprint": fingerprint(f["original_content"]),
             }
             stage(db, f, "feedback", f["id"], "Reported by client: " + f["original_content"], meta)
+            for category, field in (
+                ("preference", "preferences"),
+                ("requirement", "requirements"),
+                ("decision", "decisions"),
+            ):
+                # An exact source quote is required. A reviewed note always wins.
+                quotes = list(
+                    dict.fromkeys(
+                        q.strip()
+                        for i in state["issues"]
+                        for q in i.get(field, [])
+                        if len(q.strip()) >= 4 and q.strip() in f["original_content"]
+                    )
+                )
+                if (
+                    quotes
+                    and not db.execute(
+                        "select 1 from memories where category=%s and source_id=%s",
+                        (category, f["id"]),
+                    ).fetchone()
+                ):
+                    stage(db, f, category, f["id"], " • ".join(quotes), {"verbatim": True})
             for p in db.execute(
                 "select * from client_promises where source_feedback_id=%s and status='pending'",
                 (f["id"],),

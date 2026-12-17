@@ -125,6 +125,10 @@ export function Compose() {
               confirmed: !!data.confirmed,
               contact_id: data.contact_id || null,
               external_reference: data.external_reference || null,
+              attachments: data.attachments
+                .split("\n")
+                .map((x) => x.trim())
+                .filter(Boolean),
             });
             navigate("/feedback/" + f.id);
           }}
@@ -179,6 +183,20 @@ export function Compose() {
             minLength={2}
             maxLength={12000}
           />
+          <details>
+            <summary>Attachment references</summary>
+            <Field
+              label="One file reference per line, up to 10"
+              name="attachments"
+              area
+              rows={3}
+              optional
+            />
+            <small>
+              References stay in the workspace. ClientLoop never opens these
+              files.
+            </small>
+          </details>
           <label className="check">
             <input type="checkbox" required name="confirmed" />I confirm the
             client and project are correct.
@@ -190,7 +208,7 @@ export function Compose() {
 }
 export function FeedbackDetail() {
   const { id } = useParams(),
-    { api, act, busy, navigate, clients } = useWorkspace();
+    { api, act, busy, navigate, clients, me } = useWorkspace();
   const { item: f, error } = useRecord("feedback/" + id);
   const [memory, toggle] = useState(true);
   if (!f) return <Pending error={error} />;
@@ -206,6 +224,9 @@ export function FeedbackDetail() {
       <div className="panel">
         <p className="pre">{f.original_content}</p>
         {f.external_reference && <small>{f.external_reference}</small>}
+        {f.attachments?.map((ref, i) => (
+          <p key={i}>Attachment · {ref}</p>
+        ))}
         <div className="actions">
           <label className="check">
             <input
@@ -233,6 +254,45 @@ export function FeedbackDetail() {
           {enabled && <Link to={"/compare/" + id}>Compare memory</Link>}
         </div>
       </div>
+      {enabled && me.role === "admin" && (
+        <details>
+          <summary>Save a client note from this report</summary>
+          <Form
+            className="panel narrow"
+            resetOnSuccess
+            label="Save note"
+            submit={(d) =>
+              api("clients/" + f.client_id + "/memory/notes", {
+                ...d,
+                feedback_id: f.id,
+                reviewed: !!d.reviewed,
+              })
+            }
+          >
+            <Field label="Category">
+              <select name="category">
+                <option value="preference">Preference</option>
+                <option value="requirement">Confirmed requirement</option>
+                <option value="decision">Project decision</option>
+              </select>
+            </Field>
+            <Field
+              label="Exact quote from the message"
+              name="content"
+              area
+              maxLength={600}
+            />
+            <label className="check">
+              <input name="reviewed" required type="checkbox" />I checked the
+              quote and its meaning.
+            </label>
+            <small>
+              This replaces the same category for this message. Select Sync
+              pending in Memory explorer to deliver it.
+            </small>
+          </Form>
+        </details>
+      )}
       <Section title="Tickets">
         <List
           items={f.tickets}

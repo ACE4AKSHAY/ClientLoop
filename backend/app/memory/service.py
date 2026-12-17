@@ -11,6 +11,12 @@ from app.memory.hindsight.client import Hindsight
 from app.repositories.db import one
 
 
+def destination(db, config, m):
+    if m["category"] == "shared":
+        return one(db, "select shared_bank_id from organizations")["shared_bank_id"]
+    return config["memory_bank_id"]
+
+
 def settings(db, cid):
     return one(
         db,
@@ -30,6 +36,7 @@ def stage(db, f, kind, source, content, meta, when=None):
         """insert into memories(organization_id,client_id,project_id,feedback_id,source_id,category,content,metadata,occurred_at)
        values (%s,%s,%s,%s,%s,%s,%s,%s,%s)
        on conflict(organization_id,category,source_id) do update set content=excluded.content,metadata=excluded.metadata,
+       occurred_at=case when memories.content=excluded.content then memories.occurred_at else excluded.occurred_at end,
        status=case when memories.content=excluded.content then memories.status else 'pending' end returning *""",
         f["organization_id"],
         f["client_id"],
@@ -57,7 +64,7 @@ def sync(db, cid):
     for m in docs:
         try:
             if status == "retained":
-                Hindsight(config["memory_bank_id"]).retain(m)
+                Hindsight(destination(db, config, m)).retain(m)
             db.execute(
                 "update memories set status=%s,last_error=null where id=%s", (status, m["id"])
             )
@@ -70,7 +77,7 @@ def sync(db, cid):
     return {"provider": cfg.memory_provider, "saved": len(docs) - failed, "failed": failed}
 
 
-def recall(db, cid, project, query, exclude=None, reflect=False):
+def recall(db, cid, project, query, exclude=None, reflect=False, *, as_of=None):
     config = settings(db, cid)
     if not config["enabled"]:
         raise HTTPException(409, "Memory disabled for this client.")
@@ -80,7 +87,28 @@ def recall(db, cid, project, query, exclude=None, reflect=False):
           and (m.category<>'promise' or exists(select 1 from client_promises p where p.id=m.source_id and p.status='pending'))
           and (m.category<>'resolution' or exists(select 1 from resolutions r where r.id=m.source_id and r.verified))"""
     args = (cid, project, exclude, config["retention_days"])
+    base += " and m.category <> 'shared'"
+    if as_of is not None:
+        base += """ and m.occurred_at < %s
+          and (m.category<>'resolution' or exists(
+              select 1 from resolutions r where r.id=m.source_id and r.verified_at < %s))"""
+        args += (as_of, as_of)
     query = minimize(query)
+    return search(db, base, args, config["memory_bank_id"], project, query, reflect)
+
+
+def shared(db, query):
+    """Search only reviewed engineering notes, never customer documents."""
+    org = one(db, "select id,shared_bank_id from organizations")
+    base = """select m.id,m.content,m.occurred_at,m.category from memories m
+            where m.category='shared' and exists(
+            select 1 from memory_settings s where s.client_id=m.client_id
+            and s.enabled and m.created_at>now()-make_interval(days=>s.retention_days))
+            and exists(select 1 from resolutions r where r.id=m.source_id and r.verified)"""
+    return search(db, base, (), org["shared_bank_id"], org["id"], minimize(query), False)
+
+
+def search(db, base, args, bank, project, query, reflect):
     if cfg.memory_provider == "local":
         if reflect:
             raise HTTPException(409, "Reflection requires Hindsight.")
@@ -92,7 +120,7 @@ def recall(db, cid, project, query, exclude=None, reflect=False):
         return docs[:8], None
     if not db.execute(base + " and m.status='retained' limit 1", args).fetchone():
         return [], None
-    provider = Hindsight(config["memory_bank_id"])
+    provider = Hindsight(bank)
     facts, answer = provider.query(project, query, reflect)
     refs = []
     for fact in facts:
@@ -113,5 +141,5 @@ def forget(db, cid, mid):
     c = settings(db, cid)
     row = one(db, "select * from memories where client_id=%s and id=%s for update", cid, mid)
     if row["status"] != "local" or cfg.memory_provider == "hindsight":
-        Hindsight(c["memory_bank_id"]).remove(mid)
+        Hindsight(destination(db, c, row)).remove(mid)
     db.execute("delete from memories where id=%s", (mid,))

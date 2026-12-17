@@ -117,6 +117,32 @@ def test_verify_before_reuse(api, monkeypatch):
     assert api.post(url + "/confirm").status_code == 409
     assert api.get("/api/v1/tickets/" + tid).json()["status"] == "verified"
     assert api.post(latest + "/confirm").json()["client_confirmed"]
+    base = "/api/v1/clients/" + ids["client_id"] + "/memory"
+    share = {
+        "feedback_id": api.get("/api/v1/tickets/" + tid).json()["feedback_id"],
+        "category": "shared",
+        "resolution_id": newer["id"],
+        "reviewed": True,
+        "content": "Check query plans before applying a dashboard index.",
+    }
+    assert api.post(base + "/notes", json={**share, "reviewed": False}).status_code == 409
+    assert (
+        api.post(base + "/notes", json={**share, "content": "Email test@example.test"}).status_code
+        == 422
+    )
+    assert api.post(base + "/notes", json=share).is_success
+    assert api.post(base + "/sync").is_success
+    body = {"project_id": ids["project_id"], "query": "dashboard index"}
+    rows = api.post(base + "/recall", json={**body, "shared": True}).json()["documents"]
+    assert any(x["content"] == share["content"] for x in rows)
+    assert all("feedback_id" not in x and x["category"] == "shared" for x in rows)
+    assert not any(
+        x["category"] == "shared" for x in api.post(base + "/recall", json=body).json()["documents"]
+    )
+    fid = share["feedback_id"]
+    retry = api.post(f"/api/v1/feedback/{fid}/process", json={}).json()
+    assert api.get("/api/v1/agent-runs/" + retry["id"]).json()["execution_status"] == "complete"
+    assert api.get(f"/api/v1/feedback/{fid}").json()["processing_status"] == "resolved"
     x = submit("Dashboard loads slowly again")["decisions"][0]
     assert x["recurrence"]["kind"] == "possible regression"
     assert newer["id"] in x["developers"][0]["resolutions"]

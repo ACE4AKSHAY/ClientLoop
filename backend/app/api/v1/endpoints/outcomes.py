@@ -59,7 +59,15 @@ def resolve(tid: UUID, data: Resolution, state=work_scope):
 
 
 def retain_fix(db, f, r):
-    text = f"Verified fix by {r['developer']} for {r['feature']}. {r['title']}. Cause: {r['root_cause']}. Fix: {r['resolution_description']}. Verification: {r['verification_source']}."
+    text = " ".join(
+        [
+            f"Verified fix by {r['developer']} for {r['feature']}.",
+            r["title"].rstrip(".") + ".",
+            "Cause — " + r["root_cause"].rstrip(".") + ".",
+            "Fix — " + r["resolution_description"].rstrip(".") + ".",
+            "Verification — " + r["verification_source"].rstrip(".") + ".",
+        ]
+    )
     return stage(
         db,
         f,

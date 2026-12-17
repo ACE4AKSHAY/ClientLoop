@@ -52,3 +52,22 @@ One recorded run of openai/gpt-oss-120b used 1,291 shared Groq tokens and took 3
 The seed labels are explicit in scripts/evaluate.py. For the fifth Cedar report the expected sources are reports one and four, the fix for report one, the preference in message two and the promise in message three. The recorded comparison returned those five distinct category and source pairs, with no extra pair. The recurrence matcher selected both labelled reports and no unrelated reports. Both precision and recall were 1.0 on this one case. The category, confirmed client and project, and memory-on priority matched the fixture. Repeating migration and seeding twice on a separate empty database reproduced the medium-to-high change after a fresh live sync and comparison.
 
 Both paths share one validated extraction. Ranking scores are heuristics. This one example cannot establish general accuracy or developer acceptance. Client selection is confirmed by a person. GitHub testing produced one issue from two approvals of the same ticket. This checks idempotence for one sequence. The token count excludes Hindsight's internal work and cannot establish dollar cost.
+
+## Chronology and second verification
+
+The earlier five-document result above predates the timeline gate. In the original sandbox, technical verification came after report five. Replaying that report with the gate yielded two prior complaints and no eligible fixes. The fresh seed places verification six hours after its first report, before report five.
+
+A second approved synthetic ticket was [published and assigned](https://github.com/ACE4AKSHAY/ClientLoop/issues/2). Repeating the approval returned the same issue number. The team recorded a technical verification on a local synthetic dataset. No client confirmation was assumed. Run `python scripts/check_demo_query.py` against local PostgreSQL to check equal totals before and after an index on a temporary table of 200,000 orders. This measures a fictional query only.
+
+A sixth Cedar message was submitted after both technical verifications. Its saved comparison used one Groq extraction (1,426 tokens, 5,957 ms overall). The message, priority labels and seven expected sources are synthetic. Reproduce the scoring with `python scripts/evaluate.py`. It selects external reference `synthetic-post-verification-2` if present, otherwise the original seeded fifth message. The sixth report expects the five source pairs above plus report five and its verified resolution.
+
+| Measured | Off | Hindsight on |
+| --- | --- | --- |
+| Documents / matching reports / verified fixes | 0 / 0 / 0 | 7 / 3 / 2 |
+| Recurrence / priority | New / medium | Possible regression / high |
+| Top recommendation / rule score | Rahul / 51% | Rahul / 92% |
+| Ticket sections / decision time | 5 / 1,257 ms | 5 / 2,784 ms |
+
+All seven expected source pairs and all three report IDs matched, with no extras on that run. Both decisions classified a bug. Two published tickets remained two issues after repeat approval. A real collaborator was assigned separately from the fictional recommendation. There is no measured developer acceptance rate. Do not extrapolate accuracy or billing from this rehearsal.
+
+Run `python scripts/evaluate_rules.py` without a database or API keys. Eleven fixed cases check classification and priority. Four labelled repeats were found with zero false positives or misses. Here a repeat means recurring, recurring unresolved, reopened or possible regression. Exact duplicates have a separate action. This measures the rules given fixtures, independent of retrieval.

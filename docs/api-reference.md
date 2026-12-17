@@ -9,7 +9,7 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 | Projects and developers | GET or POST /projects, GET or POST /developers, GET or PATCH /developers/{id} |
 | Feedback | GET or POST /feedback, GET /feedback/{id}, POST /feedback/{id}/process |
 | Execution | GET /agent-runs, GET /agent-runs/{id}, GET /agent-runs/{id}/events |
-| Memory | GET /clients/{id}/memory, PATCH /clients/{id}/memory/settings, POST /clients/{id}/memory/recall, POST /clients/{id}/memory/sync, DELETE /clients/{id}/memory/{document} |
+| Memory | GET /clients/{id}/memory, PATCH /clients/{id}/memory/settings, POST /clients/{id}/memory/notes, POST /clients/{id}/memory/recall, POST /clients/{id}/memory/sync, DELETE /clients/{id}/memory/{document} |
 | Review | GET /tickets, GET or PATCH /tickets/{id}, POST /tickets/{id}/approve, /reject or /sync |
 | Learning | POST /tickets/{id}/resolve, POST /resolutions/{id}/verify, POST /resolutions/{id}/confirm |
 | Commitments | GET or POST /promises, PATCH /promises/{id} |
@@ -49,3 +49,5 @@ Approval requires the preview returned by GET /tickets/{id}. Example body for an
 ~~~
 
 An interrupted job is marked failed on the next workspace run list, status check or retry after a single-process API restart. A fresh run reuses existing drafts by source. Publication always requires an independent action.
+
+Admin notes require feedback_id, category, content and reviewed=true. Use a verbatim preference, requirement or decision from that feedback. For category shared, supply a verified resolution_id for the same message and a generalized technical lesson. Call memory/sync to deliver staged documents. The recall body accepts project_id, query and optional reflect or shared. Shared lessons use a separate bank and cannot be reflected.

@@ -21,19 +21,33 @@ def retrieve(state: RunState):
             f["project_id"],
             query + " Prior complaints, open promises and verified engineering fixes.",
             f["id"],
+            as_of=f["submitted_at"],
         )
+        # Resolve ownership for the bounded evidence set in one DB round trip.
+        linked = (
+            db.execute(
+                """select distinct on (m.id) m.id memory_id,t.id,t.status,t.github_issue_number,a.developer_id,
+             t.sync_status='open' and exists(select 1 from ticket_sync s where s.ticket_id=t.id and s.state='closed') reopened
+             from memories m join tickets t on t.feedback_id=m.feedback_id
+             left join assignments a on a.ticket_id=t.id and a.approved_by is not null
+             where m.id=any(%s::uuid[]) and (m.category <> 'resolution' or
+                 exists(select 1 from resolutions r where r.id=m.source_id and r.ticket_id=t.id))
+             order by m.id,t.created_at desc,t.id""",
+                ([doc["id"] for doc in docs],),
+            ).fetchall()
+            if docs
+            else []
+        )
+        by_doc = {r["memory_id"]: r for r in linked}
         for doc in docs:
-            row = db.execute(
-                """select t.id,t.status,t.github_issue_number,a.developer_id from tickets t left join assignments a on a.ticket_id=t.id and a.approved_by is not null
-                where t.feedback_id=%s order by t.created_at desc limit 1""",
-                (doc["feedback_id"],),
-            ).fetchone()
+            row = by_doc.get(doc["id"])
             if row:
                 doc["metadata"].update(
                     ticket_id=str(row["id"]),
                     owner_id=str(row["developer_id"]),
                     status=row["status"],
                     issue_number=row["github_issue_number"],
+                    reopened=bool(row["reopened"]),
                 )
     return {"documents": docs}
 
@@ -52,7 +66,7 @@ def assess_cases(state: RunState):
         out = []
         for issue in state["issues"]:
             current = f["original_content"] if len(state["issues"]) == 1 else issue["description"]
-            rec = analyze(issue, current, docs)
+            rec = analyze(issue, current, docs, reported_at=f["submitted_at"])
             priority = assess(issue, rec)
             choices = rank(issue, devs, docs, rec)
             ticket = render(f, issue, docs, rec, priority, choices)

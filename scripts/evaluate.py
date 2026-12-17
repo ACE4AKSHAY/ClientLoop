@@ -28,6 +28,8 @@ def score_seed(feedback, data):
         ("feedback", seed_id("feedback4")),
         ("resolution", seed_id("feedback1")),
     }
+    if feedback["external_reference"] == "synthetic-post-verification-2":
+        expected.update({("feedback", seed_id("feedback5")), ("resolution", seed_id("feedback5"))})
     relevant = {source for kind, source in expected if kind == "feedback"}
     hits = {(m["category"], m["feedback_id"]) for m in data["evidence"]}
     decision = data["decisions"][0]
@@ -52,12 +54,18 @@ def main():
         def read(path):
             return c.get(path).raise_for_status().json()
 
+        rows = read("feedback")
         f = next(
             (
                 x
-                for x in read("feedback")
-                if x["source"] == "synthetic" and x["id"] == seed_id("feedback5")
+                for x in rows
+                if x["source"] == "synthetic"
+                and x.get("external_reference") == "synthetic-post-verification-2"
+                and x["client_id"] == seed_id("client1")
             ),
+            None,
+        ) or next(
+            (x for x in rows if x["source"] == "synthetic" and x["id"] == seed_id("feedback5")),
             None,
         )
         if not f:
@@ -67,9 +75,11 @@ def main():
             (x for x in runs if x["experiment"] and x["execution_status"] == "complete"), None
         )
         if not pair:
-            raise SystemExit("Run Compare memory for Cedar's fifth complaint.")
+            raise SystemExit("Run Compare memory for the selected Cedar report first.")
         data = pair["result"]
         report = {
+            "run_id": pair["id"],
+            "timeline_checked": data.get("timeline_checked", False),
             "model": data["model"],
             "provider": data["provider"],
             "shared_tokens": data["tokens"],
@@ -88,6 +98,7 @@ def main():
                 "recurrence": r["kind"],
                 "priority": d["priority"]["level"],
                 "owner": d["developers"][0]["name"] if d["developers"] else None,
+                "ranking_score": d["developers"][0]["confidence"] if d["developers"] else None,
                 "sections": d["ticket"]["sections"],
                 "decision_ms": x.get("decision_ms", x["latency_ms"]),
             }
@@ -100,7 +111,11 @@ def main():
         ):
             raise SystemExit("Unexpected history in off mode")
         if not (
-            report["on"]["verified_fixes"]
+            report["timeline_checked"]
+            and report["on"]["verified_fixes"]
+            == (2 if f["external_reference"] == "synthetic-post-verification-2" else 1)
+            and report["cedar_seed"]["category_match"]
+            and report["on"]["sections"] == 5
             and report["on"]["owner"] == "Rahul"
             and report["on"]["recurrence"] == "possible regression"
             and report["cedar_seed"]["client_project_match"]

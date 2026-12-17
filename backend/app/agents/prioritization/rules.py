@@ -5,6 +5,7 @@ def assess(issue, recur):
         "recurring unresolved",
         "recurring",
         "possible regression",
+        "reopened",
     ):
         level = "high"
         reason = "Escalate because of repeat reports or a verified past fix."

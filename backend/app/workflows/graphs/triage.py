@@ -97,6 +97,8 @@ def run(subject, run_id, mode, experiment):
                         (Jsonb(state["events"]), run_id),
                     )
         result = {
+            "reported_at": state["feedback"]["submitted_at"],
+            "timeline_checked": True,
             "decisions": state["decisions"],
             "evidence": state["documents"],
             "off": state["paired"],
@@ -135,7 +137,7 @@ def run(subject, run_id, mode, experiment):
         )
         if not experiment:
             db.execute(
-                "update feedback set processing_status=%s where id=%s",
+                "update feedback set processing_status=%s where id=%s and processing_status<>'resolved'",
                 ("failed" if error else "in review", row["feedback_id"]),
             )
         audit(db, a, status, "run", run_id)
