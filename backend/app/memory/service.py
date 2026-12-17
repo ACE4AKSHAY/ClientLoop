@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 from app.agents.extraction.service import minimize
 from app.core.config import cfg
 from app.memory.hindsight.client import Hindsight
-from app.repositories.db import one
+from app.repositories.db import audit, lock_active_run, one, session
 
 
 def destination(db, config, m):
@@ -69,22 +69,51 @@ def stage_promise(db, feedback, promise, metadata):
     return stage(db, feedback, "promise", promise["id"], text, metadata, promise["entered_at"])
 
 
-def sync(db, cid):
+def pending(db, actor, cid, status, run_id, manual, ids=None):
+    if run_id is not None:
+        lock_active_run(db, run_id)
+    elif actor.role != "admin":
+        raise HTTPException(403, "Workspace admin required.")
     config = settings(db, cid, writing=True)
     if not config["enabled"]:
-        raise HTTPException(409, "Memory disabled for this client.")
-    status = "retained" if cfg.memory_provider == "hindsight" else "local"
+        if manual:
+            raise HTTPException(409, "Memory disabled for this client.")
+        return config, []
     docs = db.execute(
         """select * from memories where client_id=%s and status<>%s and status<>'retained'
-        and created_at > now()-make_interval(days=>%s) order by occurred_at limit 10 for update skip locked""",
-        (cid, status, config["retention_days"]),
+        and created_at > now()-make_interval(days=>%s)
+        and (%s::uuid[] is null or (id=any(%s::uuid[]) and may_be_remote))
+        order by occurred_at,id limit 10 for update skip locked""",
+        (cid, status, config["retention_days"], ids, ids),
     ).fetchall()
+    return config, docs
+
+
+def sync(subject, cid, *, run_id=None, manual=False):
+    status = "retained" if cfg.memory_provider == "hindsight" else "local"
+    ids = None
+    if status == "retained":
+        with session(subject) as (db, a):
+            _, docs = pending(db, a, cid, status, run_id, manual)
+            ids = [d["id"] for d in docs]
+            if ids:
+                db.execute(
+                    "update memories set may_be_remote=true where id=any(%s::uuid[])", (ids,)
+                )
+    # The marker survives a crash. Re-check policy, scope and existence before sending.
+    with session(subject) as (db, a):
+        config, docs = pending(db, a, cid, status, run_id, manual, ids)
+        if manual:
+            audit(db, a, "synced", "client", cid)
+        return deliver(db, config, docs, status)
+
+
+def deliver(db, config, docs, status):
     failed = 0
     for m in docs:
         try:
             if status == "retained":
                 remote = Hindsight(destination(db, config, m))
-                db.execute("update memories set may_be_remote=true where id=%s", (m["id"],))
                 remote.retain(m)
             db.execute(
                 "update memories set status=%s,last_error=null where id=%s", (status, m["id"])

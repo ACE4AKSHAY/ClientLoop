@@ -18,6 +18,7 @@ npm test
 npm run build
 npx playwright install chromium
 npm run e2e
+Set-Location ../..
 ~~~
 
 Playwright starts a temporary API on 8100 and previews the production build on 5174. Set LOOP_CHROME=chrome to use installed Chrome. The default browser test submits only synthetic data and never publishes. Set LOOP_LIVE=1 and configure GROQ_API_KEY to exercise real extraction. Browser tests use isolated local memory. Check Hindsight separately using the demo.
@@ -26,7 +27,7 @@ The Backend workflow also runs a Docker Compose smoke test on a fresh GitHub run
 
 ## Current test set
 
-Run the commands above on a disposable database. The release rehearsal passed 39 backend tests, three Vitest tests and four Chrome scenarios. Browser coverage includes saving an exact client requirement, syncing and retrieving it, clearing stale results, a failed refresh after a successful edit, a mobile comparison with source navigation and a simulated GitHub PKCE round trip that restores a saved comparison. The test checks the fixed callback URL, drops query and fragment data and verifies a later visit to Overview stays there. A separate local rehearsal with real GitHub and Supabase confirmed sign-in, sign-out, a protected link prompting for sign-in, return to the exact comparison and the local password fallback. Check hosted consent and membership again against the destination environment. The authorization tests use simulated identity responses. CI also runs the decision fixtures and a Docker Compose health check.
+Run the commands above on a disposable database. The release rehearsal passed 42 backend tests, three Vitest tests and four Chrome scenarios. Browser coverage includes saving an exact client requirement, syncing and retrieving it, clearing stale results, a failed refresh after a successful edit, a mobile comparison with source navigation and a simulated GitHub PKCE round trip that restores a saved comparison. The test checks the fixed callback URL, drops query and fragment data and verifies a later visit to Overview stays there. A separate local rehearsal with real GitHub and Supabase confirmed sign-in, sign-out, a protected link prompting for sign-in, return to the exact comparison and the local password fallback. Check hosted consent and membership again against the destination environment. The authorization tests use simulated identity responses. CI also runs the decision fixtures and a Docker Compose health check.
 
 The dashboard uses one GET /workspace request. A contract test counts one simulated Supabase identity check, verifies ticket summaries omit bodies and checks workspace isolation and missing membership. The Chrome scenario checks the initial request count. On the local eight-report database, five warm reads had a median of 11.4 ms and returned 15,173 bytes, compared with 27.3 ms and 24,496 bytes for the previous nine parallel calls. The comparison checked all shared fields. Production latency is unmeasured.
 
@@ -36,7 +37,7 @@ In a live Hindsight follow-up, “Who fixed slow order totals and how?” return
 
 ## Review regression checks
 
-A disposable database covers stale visibility, rejected and uncertain posts, author and body matching, delayed resolution transactions, reopened issue chronology, manual promises made while memory is disabled, reviewed quotes, deletion after switching providers and policy locking. The browser suite checks a completed run refreshes the workspace once. The GitHub failure simulations publish nothing.
+A disposable database covers stale visibility, rejected and uncertain posts, author and body matching, delayed resolution transactions, reopened issue chronology, manual promises made while memory is disabled, reviewed quotes, deletion after switching providers and policy locking. An interrupted delivery test rolls back the send transaction after simulated provider acceptance and confirms deletion still reaches the provider. Separate checks disable memory before delivery and resume an interrupted worker. The browser suite checks a completed run refreshes the workspace once. The GitHub failure simulations publish nothing.
 
 The two additional migrations ran twice on the existing local demo. All eight reports, ten memories, four tickets and three resolutions remained. All ten retained documents kept the remote flag. A live GitHub metadata read identified the public sandbox. A fresh Hindsight query returned both verified fixes, including the one linked to issue #2.
 

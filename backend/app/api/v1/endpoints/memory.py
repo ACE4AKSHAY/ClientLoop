@@ -10,7 +10,7 @@ from app.core.config import cfg
 from app.memory import service
 from app.repositories.db import audit, one
 from app.schemas.intake import Form
-from app.security.auth import admin, work_scope
+from app.security.auth import admin, identity, work_scope
 
 router = APIRouter(prefix="/clients/{cid}/memory")
 
@@ -137,11 +137,8 @@ def recall(cid: UUID, data: Query, state=work_scope):
 
 
 @router.post("/sync")
-def sync(cid: UUID, state=Depends(admin)):
-    db, a = state
-    result = service.sync(db, cid)
-    audit(db, a, "synced", "client", cid)
-    return result
+def sync(cid: UUID, subject: UUID = Depends(identity)):
+    return service.sync(subject, cid, manual=True)
 
 
 @router.delete("/{mid}")

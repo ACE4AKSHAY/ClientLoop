@@ -5,7 +5,7 @@ from psycopg.types.json import Jsonb
 
 from app.agents.recurrence.score import fingerprint
 from app.memory.service import stage, stage_promise, sync
-from app.repositories.db import audit, one, session
+from app.repositories.db import audit, lock_active_run, one, session
 from app.workflows.state.model import RunState
 
 
@@ -22,6 +22,7 @@ def persist(state: RunState):
     f = state["feedback"]
     ids = []
     with session(state["subject"]) as (db, a):
+        lock_active_run(db, state["run_id"])
         for index, d in enumerate(state["decisions"]):
             issue = d["issue"]
             # One stable draft per source and extracted position. Reprocessing cannot republish.
@@ -95,6 +96,7 @@ def persist(state: RunState):
 def retain(state: RunState):
     f = state["feedback"]
     with session(state["subject"]) as (db, _):
+        lock_active_run(db, state["run_id"])
         if not any(i["review"] for i in state["issues"]) and not all(
             d["recurrence"]["link_to"] for d in state["decisions"]
         ):
@@ -132,5 +134,4 @@ def retain(state: RunState):
                 (f["id"],),
             ).fetchall():
                 stage_promise(db, f, p, meta)
-    with session(state["subject"]) as (db, _):
-        return {"retention": sync(db, f["client_id"])}
+    return {"retention": sync(state["subject"], f["client_id"], run_id=state["run_id"])}

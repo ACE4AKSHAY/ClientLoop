@@ -50,6 +50,36 @@ def test_interrupted_runs_release_feedback(api, db):
         assert r["execution_status"] == "failed" and r["completed_at"]
 
 
+def test_recovered_worker_cannot_resume_writes(api):
+    from app.api.v1.endpoints.runs import BOOT, recover
+    from app.memory.service import sync
+    from app.workflows.graphs import triage
+    from app.workflows.nodes.store import persist, retain
+
+    f = submit(api)
+    with auth.session(auth.LOCAL_SUBJECT) as (db, a):
+        rid = db.execute(
+            """insert into agent_runs(organization_id,feedback_id,actor_id,memory_mode,started_at)
+               values (%s,%s,%s,true,%s::timestamptz-interval '1 second') returning id""",
+            (a.organization_id, f["id"], a.id, BOOT),
+        ).fetchone()["id"]
+        recover(db)
+        db.execute("update feedback set processing_status='in review' where id=%s", (f["id"],))
+    stale = {"subject": auth.LOCAL_SUBJECT, "run_id": rid, "feedback": f}
+    for func in (persist, retain):
+        with pytest.raises(HTTPException, match="no longer active"):
+            func(stale)
+    with pytest.raises(HTTPException, match="no longer active"):
+        sync(auth.LOCAL_SUBJECT, f["client_id"], run_id=rid)
+    triage.run(auth.LOCAL_SUBJECT, rid, True, False)
+    assert api.get(f"/api/v1/feedback/{f['id']}").json()["processing_status"] == "in review"
+    assert (
+        api.get(f"/api/v1/agent-runs/{rid}")
+        .json()["error_details"]
+        .startswith("Analysis interrupted")
+    )
+
+
 @pytest.mark.parametrize("url", ["/api/v1/feedback", "/api/v1/settings"])
 def test_failed_commit_cannot_return_success(api, monkeypatch, url):
     @contextmanager

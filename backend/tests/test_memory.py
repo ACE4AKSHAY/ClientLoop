@@ -5,6 +5,8 @@ from test_intake import records
 from app.core.config import cfg
 from app.memory import service
 from app.memory.hindsight.client import Hindsight
+from app.repositories.db import session
+from app.security.auth import LOCAL_SUBJECT
 
 
 def test_scope_and_delete(api, db, monkeypatch):
@@ -14,8 +16,9 @@ def test_scope_and_delete(api, db, monkeypatch):
         "/api/v1/feedback", json={**first, "original_content": "slow dashboard", "confirmed": True}
     ).json()
     row = conn.execute("select * from feedback where id=%s", (f["id"],)).fetchone()
-    doc = service.stage(conn, row, "feedback", row["id"], "slow dashboard", {})
-    assert service.sync(conn, row["client_id"])["saved"] == 1
+    with session(LOCAL_SUBJECT) as (writer, _):
+        doc = service.stage(writer, row, "feedback", row["id"], "slow dashboard", {})
+    assert service.sync(LOCAL_SUBJECT, row["client_id"])["saved"] == 1
     assert (
         service.recall(conn, row["client_id"], row["project_id"], "dashboard")[0][0]["source_id"]
         == row["id"]
@@ -37,6 +40,76 @@ def test_disabled(api, db):
     api.patch("/api/v1/clients/" + ids["client_id"] + "/memory/settings", json={"enabled": False})
     with pytest.raises(HTTPException):
         service.recall(conn, ids["client_id"], ids["project_id"], "test")
+
+
+def test_interrupted_send_keeps_remote_deletion_obligation(api, monkeypatch):
+    ids = records(api)
+    cid = ids["client_id"]
+    base = f"/api/v1/clients/{cid}/memory"
+    f = api.post(
+        "/api/v1/feedback", json={**ids, "confirmed": True, "original_content": "Use email."}
+    ).json()
+    mid = api.post(
+        base + "/notes",
+        json={
+            "feedback_id": f["id"],
+            "category": "preference",
+            "content": "Use email.",
+            "reviewed": True,
+        },
+    ).json()["id"]
+    monkeypatch.setattr(cfg, "memory_provider", "hindsight")
+    monkeypatch.setattr(cfg, "hindsight_api_key", "unit")
+    remote = set()
+
+    class Interrupted(Exception):
+        pass
+
+    def deliver(self, doc):
+        remote.add(str(doc["id"]))
+        raise Interrupted
+
+    monkeypatch.setattr(Hindsight, "retain", deliver)
+    monkeypatch.setattr(Hindsight, "remove", lambda self, doc: remote.remove(str(doc)))
+    with pytest.raises(Interrupted):
+        service.sync(LOCAL_SUBJECT, cid)
+    row = api.get(base).json()["documents"][0]
+    assert remote == {mid} and row["status"] == "pending" and row["may_be_remote"]
+    monkeypatch.setattr(cfg, "memory_provider", "local")
+    api.delete(base + "/" + mid).raise_for_status()
+    assert not remote
+
+
+def test_disabling_after_preparation_skips_delivery(api, monkeypatch):
+    ids = records(api)
+    cid = ids["client_id"]
+    base = f"/api/v1/clients/{cid}/memory"
+    f = api.post(
+        "/api/v1/feedback", json={**ids, "confirmed": True, "original_content": "Use email."}
+    ).json()
+    api.post(
+        base + "/notes",
+        json={
+            "feedback_id": f["id"],
+            "category": "preference",
+            "content": "Use email.",
+            "reviewed": True,
+        },
+    ).raise_for_status()
+    monkeypatch.setattr(cfg, "memory_provider", "hindsight")
+    original = service.pending
+
+    def disable_before_delivery(db, actor, cid, status, run_id, manual, ids=None):
+        if ids:
+            api.patch(base + "/settings", json={"enabled": False}).raise_for_status()
+        return original(db, actor, cid, status, run_id, manual, ids)
+
+    monkeypatch.setattr(service, "pending", disable_before_delivery)
+    monkeypatch.setattr(
+        Hindsight, "retain", lambda *_: pytest.fail("Inactive policy sent a document")
+    )
+    assert service.sync(LOCAL_SUBJECT, cid) == {"provider": "hindsight", "saved": 0, "failed": 0}
+    assert api.get(base).json()["documents"][0]["status"] == "pending"
 
 
 def test_reflect_needs_every_source(api, db, monkeypatch):
