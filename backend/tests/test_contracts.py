@@ -198,3 +198,52 @@ def test_local_github_sign_in_only_accepts_verified_provider_id(api, monkeypatch
     monkeypatch.setattr(cfg, "app_mode", "supabase")
     assert identity(creds) == subject
     assert api.post("/api/v1/login", json={"password": cfg.local_password}).status_code == 404
+
+
+def test_workspace_uses_one_authenticated_scope(api, monkeypatch, seed):
+    from app.security.auth import LOCAL_SUBJECT
+    from app.workflows.graphs import triage
+
+    path = "/api/v1/workspace"
+    ids = records(api)
+    f = api.post(
+        "/api/v1/feedback", json={**ids, "confirmed": True, "original_content": "Slow dashboard"}
+    ).json()
+    monkeypatch.setattr(triage, "extract", lambda _: ([issue], 20))
+    job = api.post(f"/api/v1/feedback/{f['id']}/process", json={"memory": False}).json()
+    tid = api.get("/api/v1/agent-runs/" + job["id"]).json()["result"]["ticket_ids"][0]
+    with_token = {"Authorization": "Bearer test-session"}
+    subject = LOCAL_SUBJECT
+    requests = []
+
+    def verified(url, **kwargs):
+        requests.append(url)
+        return httpx.Response(200, json={"id": str(subject)})
+
+    monkeypatch.setattr(cfg, "app_mode", "supabase")
+    monkeypatch.setattr(cfg, "supabase_url", "https://example.test")
+    monkeypatch.setattr(httpx, "get", verified)
+    payload = api.get(path, headers=with_token).json()
+    assert requests == ["https://example.test/auth/v1/user"]
+    assert set(payload) == {
+        "me",
+        "settings",
+        "clients",
+        "projects",
+        "developers",
+        "feedback",
+        "tickets",
+        "promises",
+        "agent-runs",
+    }
+    summary = next(t for t in payload["tickets"] if t["id"] == tid)
+    assert summary["client_id"] == ids["client_id"] and summary["feedback_id"] == f["id"]
+    assert "body" not in summary and "issue" not in summary
+    assert api.get(f"/api/v1/tickets/{tid}", headers=with_token).json()["body"]
+    subject = seed
+    other = api.get(path, headers=with_token).json()
+    assert not any(x["id"] == tid for x in other["tickets"])
+    assert not any(x["id"] == f["id"] for x in other["feedback"])
+    subject = uuid4()
+    assert api.get(path, headers=with_token).status_code == 403
+    assert api.get(path, headers={"Authorization": ""}).status_code == 401

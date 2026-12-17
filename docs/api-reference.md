@@ -4,7 +4,7 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 
 | Resource | Routes |
 | --- | --- |
-| Access | GET /config, POST /login, POST /logout, GET /me |
+| Access | GET /config, POST /login, POST /logout, GET /me, GET /workspace |
 | Clients | GET or POST /clients, GET /clients/{id}, GET /clients/{id}/history, POST /clients/{id}/contacts |
 | Projects and developers | GET or POST /projects, GET or POST /developers, GET or PATCH /developers/{id} |
 | Feedback | GET or POST /feedback, GET /feedback/{id}, POST /feedback/{id}/process |
@@ -15,6 +15,8 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 | Commitments | GET or POST /promises, PATCH /promises/{id} |
 | GitHub | POST /integrations/github/connect, GET /integrations/github/status, DELETE /integrations/github |
 | Workspace | GET or PATCH /settings, GET /audit-logs |
+
+GET /workspace returns the signed-in member, workspace settings, clients, projects, developers, feedback, ticket summaries, promises and recent agent-runs. The dashboard uses one request and a single scoped connection. Open /tickets/{id} for the full issue, preview and model output. The individual endpoints remain available.
 
 ## Example intake and polling
 

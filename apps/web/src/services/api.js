@@ -81,19 +81,6 @@ export async function logout() {
     location.replace("/");
   }
 }
-export async function loadData() {
-  const paths = [
-    "clients",
-    "projects",
-    "developers",
-    "feedback",
-    "tickets",
-    "promises",
-    "agent-runs",
-    "settings",
-    "me",
-  ];
-  return Object.fromEntries(
-    await Promise.all(paths.map(async (path) => [path, await api(path)])),
-  );
+export function loadData() {
+  return api("workspace");
 }
