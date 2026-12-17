@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi import HTTPException
 from test_intake import records
@@ -40,6 +42,42 @@ def test_disabled(api, db):
     api.patch("/api/v1/clients/" + ids["client_id"] + "/memory/settings", json={"enabled": False})
     with pytest.raises(HTTPException):
         service.recall(conn, ids["client_id"], ids["project_id"], "test")
+
+
+@pytest.mark.parametrize("status", ["pending", "local"])
+def test_legacy_delete_before_resync(api, db, monkeypatch, status):
+    conn, _ = db
+    ids = records(api)
+    report = api.post(
+        "/api/v1/feedback", json={**ids, "confirmed": True, "original_content": "Use email."}
+    ).json()
+    row = conn.execute("select * from feedback where id=%s", (report["id"],)).fetchone()
+    migration = (
+        Path(__file__).resolve().parents[2]
+        / "database/migrations/20261217123500_legacy_memory_deletion.sql"
+    )
+    with conn.transaction(force_rollback=True):
+        old = service.stage(conn, row, "feedback", row["id"], "Use email.", {})
+        conn.execute("update memories set status=%s where id=%s", (status, old["id"]))
+        conn.execute(migration.read_text(encoding="utf8"))
+
+        monkeypatch.setattr(cfg, "hindsight_api_key", "")
+        with pytest.raises(RuntimeError, match="Hindsight key missing"):
+            service.forget(conn, row["client_id"], old["id"])
+        saved = conn.execute("select * from memories where id=%s", (old["id"],)).fetchone()
+        assert saved["status"] == status and saved["may_be_remote"]
+
+        # A new local note still needs no provider, even after the upgrade.
+        new = service.stage(conn, row, "preference", row["id"], "Use email.", {})
+        service.forget(conn, row["client_id"], new["id"])
+        removed = []
+        monkeypatch.setattr(cfg, "hindsight_api_key", "unit")
+        monkeypatch.setattr(Hindsight, "remove", lambda self, mid: removed.append(mid))
+        service.forget(conn, row["client_id"], old["id"])
+        assert removed == [old["id"]]
+        assert not conn.execute(
+            "select 1 from memories where client_id=%s", (row["client_id"],)
+        ).fetchone()
 
 
 def test_interrupted_send_keeps_remote_deletion_obligation(api, monkeypatch):
