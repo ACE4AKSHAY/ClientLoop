@@ -20,6 +20,7 @@ def destination(monkeypatch):
         "has_issues": True,
         "archived": False,
         "private": True,
+        "visibility": "private",
         "html_url": "https://github.com/team/sandbox",
     }
     original = GitHub.request
@@ -70,7 +71,13 @@ def test_approval_and_reconcile(api, monkeypatch, destination):
     assert api.post(url + "/approve", json=payload).status_code == 409
     payload["preview"] = api.get(url).json()["preview"]
     assert api.post(url + "/approve", json={**payload, "assignee": "unknown"}).status_code == 409
+    destination["visibility"] = "internal"
+    assert api.post(url + "/approve", json=payload).status_code == 409
+    internal = api.get(url).json()
+    assert internal["destination"]["visibility"] == "internal"
+    payload["preview"] = internal["preview"]
     destination["private"] = False
+    destination["visibility"] = "public"
     assert api.post(url + "/approve", json=payload).status_code == 409
     review = api.get(url).json()
     assert review["destination"]["private"] is False
@@ -228,21 +235,32 @@ def test_missing_cli_and_late_response(api, monkeypatch, destination):
     assert draft["status"] == "draft" and not draft["approved_by"]
     approval["preview"] = draft["preview"]
 
-    def late(self, t, owner):
-        assert owner == "demo"
+    from contextlib import contextmanager
+
+    from app.api.v1.endpoints import github
+
+    # Simulate recovery in the gap between reservation and dispatch.
+    mode = "review"
+
+    @contextmanager
+    def interleaved(subject):
+        with session(subject) as state:
+            yield state
         with session(LOCAL_SUBJECT) as (db, _):
             db.execute(
-                "update tickets set status='verified',github_id=%s where id=%s",
-                (t["id"].int % 10**16, tid),
+                """update tickets set status=%s,github_id=%s where id=%s and status='publishing'""",
+                (mode, int(uuid4().int % 10**16) if mode == "verified" else None, tid),
             )
-        return {
-            "id": 1,
-            "number": 1,
-            "html_url": "https://github.com/team/sandbox/issues/1",
-            "state": "open",
-        }
 
-    monkeypatch.setattr(GitHub, "create", late)
+    monkeypatch.setattr(github, "session", interleaved)
+    monkeypatch.setattr(
+        GitHub, "create", lambda *_: pytest.fail("Stale publication was dispatched")
+    )
+    assert api.post(url + "/approve", json=approval).status_code == 409
+    draft = api.get(url).json()
+    assert draft["status"] == "review"
+    mode = "verified"
+    approval.update(preview=draft["preview"], reviewed=True)
     assert api.post(url + "/approve", json=approval).json()["status"] == "verified"
 
 
@@ -274,6 +292,17 @@ def test_rejected_and_interrupted_publication(api, monkeypatch, destination):
         return api.post(
             url + "/approve", json={"approved": True, "preview": api.get(url).json()["preview"]}
         )
+
+    # A missing author cannot be safely used to reconcile a lost POST response.
+    original = GitHub.request
+    with monkeypatch.context() as check:
+        check.setattr(
+            GitHub,
+            "request",
+            lambda self, path="", data=None: {} if path == "/user" else original(self, path, data),
+        )
+        assert approve().status_code == 503
+        assert api.get(url).json()["publication_id"] is None
 
     for code in (429, 422):
         monkeypatch.setattr(

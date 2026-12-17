@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useWorkspace, useRecord } from "../../hooks/workspace";
 import {
@@ -40,6 +41,7 @@ export function Ticket() {
   const base = "tickets/" + id;
   const { item: t, error } = useRecord(base);
   const { item: gh } = useRecord("integrations/github/status");
+  const [staleDraft, setStaleDraft] = useState(null);
   if (!t) return <Pending error={error} />;
   const dev = t.assignments[0],
     draft = ["draft", "review"].includes(t.status),
@@ -117,7 +119,7 @@ export function Ticket() {
                 <details>
                   <summary>Edit draft</summary>
                   <Form
-                    key={"edit-" + t.preview}
+                    key={JSON.stringify([t.id, t.title, t.body])}
                     submit={(d) => api(base, d, "PATCH")}
                   >
                     <Field label="Title" name="title" defaultValue={t.title} />
@@ -137,6 +139,7 @@ export function Ticket() {
                   gh.connection.repository.toLowerCase() ? (
                   <Form
                     key={t.preview}
+                    disabled={staleDraft === t}
                     label="Approve and publish"
                     submit={async (d) => {
                       try {
@@ -147,14 +150,28 @@ export function Ticket() {
                           assignee: d.assignee || null,
                         });
                       } catch (error) {
-                        await refresh();
+                        try {
+                          await refresh();
+                        } catch {
+                          setStaleDraft(t);
+                          throw new Error(
+                            error.message +
+                              " Workspace refresh failed. Reload and check Sync GitHub before trying again.",
+                          );
+                        }
                         throw error;
                       }
                     }}
                   >
                     <p>
-                      {t.destination.private ? "Private" : "Public"} issue on{" "}
-                      <strong>{t.destination.repository}</strong>
+                      {
+                        {
+                          public: "Public",
+                          private: "Private",
+                          internal: "Internal",
+                        }[t.destination.visibility]
+                      }{" "}
+                      issue on <strong>{t.destination.repository}</strong>
                     </p>
                     <Field label="GitHub assignee">
                       <select name="assignee" defaultValue="">

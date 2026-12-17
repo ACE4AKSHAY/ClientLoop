@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   api,
@@ -20,10 +20,17 @@ export default function App() {
     [notice, note] = useState(""),
     [revision, tick] = useState(0);
   const navigate = useNavigate();
+  const latestRequest = useRef(0);
   async function refresh() {
-    const d = await loadData();
-    setData(d);
-    tick((x) => x + 1);
+    const request = ++latestRequest.current;
+    try {
+      const d = await loadData();
+      if (request !== latestRequest.current) return;
+      setData(d);
+      tick((x) => x + 1);
+    } catch (error) {
+      if (request === latestRequest.current) throw error;
+    }
   }
   useEffect(() => {
     start()
@@ -31,12 +38,13 @@ export default function App() {
         setAuth(state);
         if (state.error) fail(state.error);
         if (state.authenticated) {
-          await refresh();
           if (state.returnPath) navigate(state.returnPath, { replace: true });
+          await refresh();
         }
       })
       .catch((e) => fail(e.message));
     const expire = () => {
+      latestRequest.current++;
       setData(null);
       setAuth((x) => ({ ...x, authenticated: false }));
       fail("Your session expired. Sign in again.");

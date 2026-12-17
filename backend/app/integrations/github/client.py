@@ -105,10 +105,13 @@ class GitHub:
             or info.get("archived")
         ):
             raise HTTPException(409, "Repository must be active with Issues enabled.")
+        if info.get("visibility") not in ("public", "private", "internal"):
+            raise HTTPException(409, "GitHub could not confirm the repository audience.")
         return {
             "id": info["id"],
             "repository": info["full_name"],
             "private": info["private"],
+            "visibility": info["visibility"],
             "url": info["html_url"],
         }
 

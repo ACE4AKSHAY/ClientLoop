@@ -148,7 +148,13 @@ export function Run({ rid, embedded }) {
     if (!r?.completed_at || embedded || refreshed.current === r.id) return;
     refreshed.current = r.id;
     setRefreshError("");
-    refresh().catch((e) => setRefreshError(e.message));
+    let active = true;
+    refresh().catch((e) => {
+      if (active) setRefreshError(e.message);
+    });
+    return () => {
+      active = false;
+    };
   }, [r?.id, r?.completed_at, embedded]);
   if (!r) return <Pending error={error} />;
   const source = feedback.find((f) => f.id === r.feedback_id);
