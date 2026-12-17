@@ -26,7 +26,9 @@ The Backend workflow also runs a Docker Compose smoke test on a fresh GitHub run
 
 ## Current test set
 
-Run the commands above on a disposable database. The release rehearsal passed 28 backend tests, three Vitest tests and four Chrome scenarios. Browser coverage includes a failed refresh after a successful edit, a mobile comparison with source navigation and a simulated OAuth redirect. Use a real GitHub account separately to verify consent and membership. The authorization tests use simulated identity responses. CI also runs the decision fixtures and a Docker Compose health check.
+Run the commands above on a disposable database. The release rehearsal passed 29 backend tests, three Vitest tests and four Chrome scenarios. Browser coverage includes a failed refresh after a successful edit, a mobile comparison with source navigation and a simulated OAuth redirect. Use a real GitHub account separately to verify consent and membership. The authorization tests use simulated identity responses. CI also runs the decision fixtures and a Docker Compose health check.
+
+The dashboard uses one GET /workspace request. A contract test counts one simulated Supabase identity check, verifies ticket summaries omit bodies and checks workspace isolation and missing membership. The Chrome scenario checks the initial request count. On the local eight-report database, five warm reads had a median of 11.4 ms and returned 15,173 bytes, compared with 27.3 ms and 24,496 bytes for the previous nine parallel calls. The comparison checked all shared fields. Production latency is unmeasured.
 
 ## Initial baseline
 

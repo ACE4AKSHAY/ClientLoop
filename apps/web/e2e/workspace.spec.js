@@ -3,6 +3,16 @@ test("register, submit and inspect client history", async ({ page }) => {
   const uid = Date.now().toString();
   const client = "Test Studio " + uid;
   const errors = [];
+  const loads = [];
+  page.on("request", (req) => {
+    const path = new URL(req.url()).pathname;
+    if (
+      path.startsWith("/api/v1/") &&
+      path !== "/api/v1/config" &&
+      req.method() === "GET"
+    )
+      loads.push(path);
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
@@ -11,6 +21,7 @@ test("register, submit and inspect client history", async ({ page }) => {
   await page.getByLabel("Local demo password").fill(process.env.LOCAL_PASSWORD);
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  expect(loads).toEqual(["/api/v1/workspace"]);
   await page.locator("nav").getByText("Clients").click();
   await page.getByLabel("Client name").fill(client);
   await page.getByLabel("Industry").fill("Retail");
@@ -86,7 +97,7 @@ test("a successful edit survives a failed refresh", async ({ page }) => {
   const next = (Number(await input.inputValue()) + 1) % 10;
   await input.fill(String(next));
   await page.route(
-    "**/api/v1/projects",
+    "**/api/v1/workspace",
     (route) =>
       route.fulfill({ status: 503, json: { detail: "Refresh unavailable" } }),
     { times: 1 },

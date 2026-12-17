@@ -37,3 +37,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * GitHub login • Optional local GitHub sign-in and tab-scoped PKCE with a separate hosted membership path. Added tests for wrong account, profile data, anonymous sessions, hosted password denial and login redirect. Local checks passed with 28 pytest, three Vitest, four Chrome scenarios including live Groq and the production build. Provider registration and interactive consent are environment-specific.
 
 * Release handoff • Updated setup, demo rehearsal, credential boundaries, test report and hosting checklist. The deliverable is source and local verification only. The hosting operator owns public deployment, final HTTPS redirects, membership provisioning and proxy validation.
+
+* Workspace loading • Added GET /workspace and a small ticket projection. Existing detail routes remain available. Verified shared fields on the live local demo, one identity lookup and cross-organization isolation. Local checks passed with 29 Python tests, three Vitest, four Chrome scenarios including live Groq, Ruff and the production build. No schema change.

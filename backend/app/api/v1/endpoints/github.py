@@ -73,6 +73,15 @@ TICKET = """select t.*, f.client_id,f.project_id,c.name client,p.name project,e.
  join projects p on p.id=f.project_id join extracted_issues e on e.id=t.issue_id"""
 
 
+def ticket_summaries(db):
+    """Fetch issue bodies and model output only when a ticket is opened."""
+    return db.execute(
+        """select t.id,t.title,t.priority,t.status,t.feedback_id,f.client_id,c.name client
+           from tickets t join feedback f on f.id=t.feedback_id join clients c on c.id=f.client_id
+           order by t.created_at desc,t.id desc"""
+    ).fetchall()
+
+
 @router.get("/tickets")
 def tickets(state=work_scope):
     return state[0].execute(TICKET + " order by t.created_at desc").fetchall()
