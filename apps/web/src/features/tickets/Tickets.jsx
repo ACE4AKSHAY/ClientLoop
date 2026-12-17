@@ -88,7 +88,10 @@ export function Ticket() {
               <>
                 <details>
                   <summary>Edit draft</summary>
-                  <Form submit={(d) => api(base, d, "PATCH")}>
+                  <Form
+                    key={"edit-" + t.preview}
+                    submit={(d) => api(base, d, "PATCH")}
+                  >
                     <Field label="Title" name="title" defaultValue={t.title} />
                     <Field
                       label="Body"
@@ -101,12 +104,14 @@ export function Ticket() {
                 </details>
                 {gh?.connection && target === gh.connection.repository ? (
                   <Form
+                    key={t.preview}
                     label="Approve and publish"
                     submit={(d) =>
                       api(base + "/approve", {
                         approved: true,
+                        preview: t.preview,
                         reviewed: true,
-                        assign: !!d.assign,
+                        assignee: d.assignee || null,
                       })
                     }
                   >
@@ -114,12 +119,16 @@ export function Ticket() {
                       {gh.connection.private ? "Private" : "Public"} issue on{" "}
                       <strong>{target}</strong>
                     </p>
-                    {dev?.github_username && (
-                      <label className="check">
-                        <input type="checkbox" name="assign" />
-                        Assign to {dev.github_username}
-                      </label>
-                    )}
+                    <Field label="GitHub assignee">
+                      <select name="assignee" defaultValue="">
+                        <option value="">Leave unassigned</option>
+                        {gh.connection.collaborators.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
                     <label className="check">
                       <input required type="checkbox" />I reviewed the content
                       and approve publishing this issue.
@@ -212,19 +221,23 @@ export function Ticket() {
                       />
                     </Form>
                   )}
-                  {admin && r.verified && !r.client_confirmed && (
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        act(
-                          () => api("resolutions/" + r.id + "/confirm", {}),
-                          "Confirmation recorded",
-                        )
-                      }
-                    >
-                      Record client confirmation
-                    </button>
-                  )}
+                  {admin &&
+                    t.status === "verified" &&
+                    t.resolutions[0]?.id === r.id &&
+                    r.verified &&
+                    !r.client_confirmed && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          act(
+                            () => api("resolutions/" + r.id + "/confirm", {}),
+                            "Confirmation recorded",
+                          )
+                        }
+                      >
+                        Record client confirmation
+                      </button>
+                    )}
                 </>
               )}
             />

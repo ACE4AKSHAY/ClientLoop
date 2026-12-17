@@ -34,6 +34,7 @@ export function Developers() {
           <Form
             className="panel narrow"
             label="Add developer"
+            resetOnSuccess
             submit={(d) =>
               api("developers", {
                 ...d,

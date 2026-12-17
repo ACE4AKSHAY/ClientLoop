@@ -4,13 +4,13 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.repositories.db import audit, one
 from app.schemas.intake import Capacity, Client, Contact, Developer, Intake, Project
-from app.security.auth import admin, workspace
+from app.security.auth import admin, work_scope
 
 router = APIRouter()
 
 
 @router.get("/clients")
-def clients(state=Depends(workspace)):
+def clients(state=work_scope):
     return (
         state[0]
         .execute("""select c.*, m.enabled,m.retention_days,
@@ -21,7 +21,7 @@ def clients(state=Depends(workspace)):
 
 
 @router.post("/clients", status_code=201)
-def create_client(data: Client, state=Depends(workspace)):
+def create_client(data: Client, state=work_scope):
     db, a = state
     c = one(
         db,
@@ -40,7 +40,7 @@ def create_client(data: Client, state=Depends(workspace)):
 
 
 @router.get("/clients/{cid}")
-def profile(cid: UUID, state=Depends(workspace)):
+def profile(cid: UUID, state=work_scope):
     db, _ = state
     c = one(
         db,
@@ -77,7 +77,7 @@ def contact(cid: UUID, data: Contact, state=Depends(admin)):
 
 
 @router.post("/projects", status_code=201)
-def new_project(data: Project, state=Depends(workspace)):
+def new_project(data: Project, state=work_scope):
     db, a = state
     r = one(
         db,
@@ -92,7 +92,7 @@ def new_project(data: Project, state=Depends(workspace)):
 
 
 @router.get("/projects")
-def projects(state=Depends(workspace)):
+def projects(state=work_scope):
     return state[0].execute("select * from projects order by name").fetchall()
 
 
@@ -103,12 +103,12 @@ from developers d"""
 
 
 @router.get("/developers")
-def developers(state=Depends(workspace)):
+def developers(state=work_scope):
     return state[0].execute(DEV + " order by d.name").fetchall()
 
 
 @router.get("/developers/{did}")
-def developer(did: UUID, state=Depends(workspace)):
+def developer(did: UUID, state=work_scope):
     db, _ = state
     dev = one(db, DEV + " where d.id=%s", did)
     dev["assignments"] = db.execute(
@@ -149,12 +149,12 @@ left join lateral (select * from tickets where feedback_id=f.id order by created
 
 
 @router.get("/feedback")
-def feedback(state=Depends(workspace)):
+def feedback(state=work_scope):
     return state[0].execute(FEED + " order by f.submitted_at desc").fetchall()
 
 
 @router.get("/clients/{cid}/history")
-def history(cid: UUID, state=Depends(workspace)):
+def history(cid: UUID, state=work_scope):
     return (
         state[0]
         .execute(FEED + " where f.client_id=%s order by f.submitted_at desc", (cid,))
@@ -163,7 +163,7 @@ def history(cid: UUID, state=Depends(workspace)):
 
 
 @router.get("/feedback/{fid}")
-def detail(fid: UUID, state=Depends(workspace)):
+def detail(fid: UUID, state=work_scope):
     db, _ = state
     f = one(db, FEED + " where f.id=%s", fid)
     f["runs"] = db.execute(
@@ -176,7 +176,7 @@ def detail(fid: UUID, state=Depends(workspace)):
 
 
 @router.post("/feedback", status_code=201)
-def create_feedback(data: Intake, state=Depends(workspace)):
+def create_feedback(data: Intake, state=work_scope):
     db, a = state
     if not data.original_content.strip():
         raise HTTPException(422, "Feedback is empty.")

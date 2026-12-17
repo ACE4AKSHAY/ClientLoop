@@ -74,3 +74,27 @@ test("register, submit and inspect client history", async ({ page }) => {
   ).toBeLessThanOrEqual(390);
   expect(errors).toEqual([]);
 });
+
+test("a successful edit survives a failed refresh", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Local demo password").fill(process.env.LOCAL_PASSWORD);
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await page.locator("nav").getByText("Developers").click();
+  await page.locator("main a[href^='/developers/']").first().click();
+  await page.getByText("Update availability").click();
+  const input = page.getByLabel("Other active tasks");
+  const next = (Number(await input.inputValue()) + 1) % 10;
+  await input.fill(String(next));
+  await page.route(
+    "**/api/v1/projects",
+    (route) =>
+      route.fulfill({ status: 503, json: { detail: "Refresh unavailable" } }),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Refresh unavailable");
+  await expect(input).toHaveValue(String(next));
+  await page.reload();
+  await page.getByText("Update availability").click();
+  await expect(input).toHaveValue(String(next));
+});

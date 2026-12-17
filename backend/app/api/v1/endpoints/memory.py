@@ -8,7 +8,7 @@ from app.core.config import cfg
 from app.memory import service
 from app.repositories.db import audit, one
 from app.schemas.intake import Form
-from app.security.auth import admin, workspace
+from app.security.auth import admin, work_scope
 
 router = APIRouter(prefix="/clients/{cid}/memory")
 
@@ -25,7 +25,7 @@ class Policy(Form):
 
 
 @router.get("")
-def list_docs(cid: UUID, state=Depends(workspace)):
+def list_docs(cid: UUID, state=work_scope):
     db, _ = state
     info = service.settings(db, cid)
     rows = db.execute(
@@ -50,7 +50,7 @@ def update(cid: UUID, data: Policy, state=Depends(admin)):
 
 
 @router.post("/recall")
-def recall(cid: UUID, data: Query, state=Depends(workspace)):
+def recall(cid: UUID, data: Query, state=work_scope):
     db, a = state
     try:
         docs, reflection = service.recall(

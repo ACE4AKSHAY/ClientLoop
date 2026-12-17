@@ -8,7 +8,7 @@ from pydantic import Field
 from app.memory.service import settings, stage, sync
 from app.repositories.db import audit, one
 from app.schemas.intake import Form, Name
-from app.security.auth import admin, workspace
+from app.security.auth import admin, work_scope
 
 router = APIRouter()
 
@@ -28,7 +28,7 @@ class Verification(Form):
 
 
 @router.post("/tickets/{tid}/resolve")
-def resolve(tid: UUID, data: Resolution, state=Depends(workspace)):
+def resolve(tid: UUID, data: Resolution, state=work_scope):
     db, a = state
     t = one(
         db,
@@ -105,11 +105,22 @@ def verify(rid: UUID, data: Verification, state=Depends(admin)):
 @router.post("/resolutions/{rid}/confirm")
 def confirm(rid: UUID, state=Depends(admin)):
     db, a = state
-    r = one(
+    ticket = one(
         db,
-        "update resolutions set client_confirmed=true where id=%s and verified and not client_confirmed returning *",
+        """select * from tickets where id=(
+        select ticket_id from resolutions where id=%s and verified and not client_confirmed
+    ) for update""",
         rid,
     )
+    current = one(
+        db,
+        """select id from resolutions where ticket_id=%s
+                       order by resolved_at desc,id desc limit 1""",
+        ticket["id"],
+    )
+    if ticket["status"] != "verified" or current["id"] != rid:
+        raise HTTPException(409, "Only the current verified fix can be confirmed.")
+    r = one(db, "update resolutions set client_confirmed=true where id=%s returning *", rid)
     db.execute(
         "update tickets set status='confirmed' where id=%s and status='verified'", (r["ticket_id"],)
     )
@@ -131,7 +142,7 @@ class Change(Form):
 
 
 @router.get("/promises")
-def promises(state=Depends(workspace)):
+def promises(state=work_scope):
     return (
         state[0]
         .execute("""select p.*,c.name client,pr.name project,case when p.status='pending' and p.deadline<current_date then 'overdue'
@@ -143,7 +154,7 @@ def promises(state=Depends(workspace)):
 
 
 @router.post("/promises")
-def promise(data: Commitment, state=Depends(workspace)):
+def promise(data: Commitment, state=work_scope):
     db, a = state
     f = one(db, "select * from feedback where id=%s", data.feedback_id)
     if data.ticket_id:
@@ -167,16 +178,23 @@ def promise(data: Commitment, state=Depends(workspace)):
 
 
 @router.patch("/promises/{pid}")
-def change(pid: UUID, data: Change, state=Depends(workspace)):
+def change(pid: UUID, data: Change, state=work_scope):
     db, a = state
-    p = one(
-        db,
-        """update client_promises set status=%s,responsible_user_id=case when %s then %s else responsible_user_id end
-         where id=%s returning *""",
-        data.status,
-        data.take_ownership,
-        a.id,
-        pid,
-    )
-    audit(db, a, data.status, "promise", pid)
+    if data.take_ownership:
+        if data.status != "pending":
+            raise HTTPException(409, "Claim separately from completing the promise.")
+        p = db.execute(
+            """update client_promises set responsible_user_id=%s
+                   where id=%s and status='pending' and responsible_user_id is null returning *""",
+            (a.id, pid),
+        ).fetchone()
+    else:
+        p = db.execute(
+            """update client_promises set status=%s
+                         where id=%s and status='pending' returning *""",
+            (data.status, pid),
+        ).fetchone()
+    if not p:
+        raise HTTPException(409, "This promise has changed. Refresh before retrying.")
+    audit(db, a, "claimed" if data.take_ownership else data.status, "promise", pid)
     return p

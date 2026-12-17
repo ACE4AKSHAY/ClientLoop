@@ -1,13 +1,26 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from app.repositories.db import one, session
 from app.schemas.intake import Form
-from app.security.auth import identity, workspace
+from app.security.auth import identity, work_scope
 from app.workflows.graphs.triage import run
 
 router = APIRouter()
+BOOT = datetime.now(UTC)
+
+
+def recover(db):
+    # This deployment runs one API process. RLS limits cleanup to the caller's workspace.
+    db.execute(
+        """update agent_runs set execution_status='failed',
+        error_details='Analysis interrupted. Start a new run.',completed_at=now()
+        where execution_status in ('queued','running')
+        and (started_at < %s or started_at < now()-interval '30 minutes')""",
+        (BOOT,),
+    )
 
 
 class Options(Form):
@@ -26,11 +39,7 @@ def process(fid: UUID, data: Options, tasks: BackgroundTasks, subject: UUID = De
         if data.compare and (not data.memory or not policy["enabled"]):
             raise HTTPException(409, "Enable client memory to compare runs.")
         mode = data.memory and policy["enabled"]
-        db.execute(
-            """update agent_runs set execution_status='failed',error_details='Run expired',completed_at=now()
-            where feedback_id=%s and execution_status in ('queued','running') and started_at<now()-interval '30 minutes'""",
-            (fid,),
-        )
+        recover(db)
         row = one(
             db,
             """insert into agent_runs(organization_id,feedback_id,actor_id,memory_mode,experiment)
@@ -46,7 +55,8 @@ def process(fid: UUID, data: Options, tasks: BackgroundTasks, subject: UUID = De
 
 
 @router.get("/agent-runs")
-def runs(state=Depends(workspace)):
+def runs(state=work_scope):
+    recover(state[0])
     return (
         state[0]
         .execute("""select r.id,r.started_at,r.completed_at,r.execution_status,r.error_details,r.feedback_id,
@@ -57,10 +67,11 @@ def runs(state=Depends(workspace)):
 
 
 @router.get("/agent-runs/{rid}")
-def status(rid: UUID, state=Depends(workspace)):
+def status(rid: UUID, state=work_scope):
+    recover(state[0])
     return one(state[0], "select * from agent_runs where id=%s", rid)
 
 
 @router.get("/agent-runs/{rid}/events")
-def events(rid: UUID, state=Depends(workspace)):
+def events(rid: UUID, state=work_scope):
     return status(rid, state)["events"]
