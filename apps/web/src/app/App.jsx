@@ -30,7 +30,10 @@ export default function App() {
       .then(async (state) => {
         setAuth(state);
         if (state.error) fail(state.error);
-        if (state.authenticated) await refresh();
+        if (state.authenticated) {
+          await refresh();
+          if (state.returnPath) navigate(state.returnPath, { replace: true });
+        }
       })
       .catch((e) => fail(e.message));
     const expire = () => {

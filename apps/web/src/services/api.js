@@ -1,4 +1,5 @@
 const base = (import.meta.env.VITE_API_URL || "") + "/api/v1/";
+const returnKey = "clientloop:return";
 let supabase;
 let localToken;
 export async function api(path, data, method) {
@@ -29,9 +30,12 @@ export async function api(path, data, method) {
 }
 export async function start() {
   const cfg = await api("config");
+  const destination = sessionStorage.getItem(returnKey);
+  sessionStorage.removeItem(returnKey);
   localToken =
     cfg.mode === "local" ? sessionStorage.getItem("clientloop") : null;
   if (cfg.url && cfg.key) {
+    const callback = new URL(location.href);
     const { createClient } = await import("@supabase/supabase-js");
     supabase = createClient(cfg.url, cfg.key, {
       auth: {
@@ -40,7 +44,6 @@ export async function start() {
         storage: sessionStorage,
       },
     });
-    const callback = new URL(location.href);
     const { data, error } = await supabase.auth.getSession();
     const failed =
       error ||
@@ -52,6 +55,13 @@ export async function start() {
       mode: cfg.mode,
       github: true,
       authenticated: Boolean(localToken || data.session),
+      // Keep the provider callback fixed. Only restore a tab-local workspace path.
+      returnPath:
+        !failed &&
+        callback.searchParams.has("code") &&
+        /^\/[a-z]+(?:\/[a-z0-9-]+)?$/.test(destination)
+          ? destination
+          : null,
       error: failed
         ? "GitHub sign-in did not finish. Try again in this tab."
         : "",
@@ -61,6 +71,7 @@ export async function start() {
 }
 export async function loginWithGitHub() {
   sessionStorage.removeItem("clientloop");
+  sessionStorage.setItem(returnKey, location.pathname);
   localToken = null;
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "github",

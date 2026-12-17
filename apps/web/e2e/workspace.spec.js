@@ -204,7 +204,7 @@ test("inspect a saved comparison and its source at mobile width", async ({
   ).toBeLessThanOrEqual(390);
 });
 
-test("optional GitHub sign-in starts PKCE and retains local access", async ({
+test("GitHub PKCE returns to the requested comparison and retains local access", async ({
   page,
 }) => {
   await page.route("**/api/v1/config", (route) =>
@@ -222,7 +222,40 @@ test("optional GitHub sign-in starts PKCE and retains local access", async ({
       body: "Sign-in request received",
     }),
   );
-  await page.goto("/");
+  await page.route("https://clientloop.example.test/auth/v1/token**", (route) =>
+    route.fulfill({
+      json: {
+        access_token: "test-access",
+        refresh_token: "test-refresh",
+        expires_in: 3600,
+        token_type: "bearer",
+        user: { id: "fixture" },
+      },
+    }),
+  );
+  await page.route("**/api/v1/workspace", (route) =>
+    route.fulfill({
+      json: {
+        me: { name: "Test" },
+        clients: [],
+        tickets: [],
+        feedback: [],
+        promises: [],
+        "agent-runs": [],
+      },
+    }),
+  );
+  await page.route("**/api/v1/agent-runs/fixture", (route) =>
+    route.fulfill({
+      json: {
+        id: "fixture",
+        experiment: true,
+        events: [],
+        completed_at: "2026-12-17T09:00:00Z",
+      },
+    }),
+  );
+  await page.goto("/activity/fixture?discard=1#discard");
   await expect(page.getByLabel("Local demo password")).toBeVisible();
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await page.waitForURL("https://clientloop.example.test/**");
@@ -233,4 +266,11 @@ test("optional GitHub sign-in starts PKCE and retains local access", async ({
     "s256",
   );
   expect(url.searchParams.get("redirect_to")).toBe("http://127.0.0.1:5174/");
+  await page.goto("/?code=test-code");
+  await expect(page).toHaveURL("http://127.0.0.1:5174/activity/fixture");
+  await expect(
+    page.getByRole("heading", { name: "Memory comparison" }),
+  ).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
