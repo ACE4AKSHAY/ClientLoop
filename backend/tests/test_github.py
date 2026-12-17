@@ -1,3 +1,8 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+
+import httpx
+import pytest
 from fastapi import HTTPException
 from test_graph import issue
 from test_intake import records
@@ -7,7 +12,30 @@ from app.integrations.github.client import GitHub
 from app.workflows.graphs import triage
 
 
-def test_approval_and_reconcile(api, monkeypatch):
+@pytest.fixture
+def destination(monkeypatch):
+    repo = {
+        "id": 23,
+        "full_name": "team/sandbox",
+        "has_issues": True,
+        "archived": False,
+        "private": True,
+        "html_url": "https://github.com/team/sandbox",
+    }
+    original = GitHub.request
+
+    def mock(self, path="", data=None):
+        if path == "/user":
+            return {"id": 52}
+        if not path:
+            return repo
+        return original(self, path, data)
+
+    monkeypatch.setattr(GitHub, "request", mock)
+    return repo
+
+
+def test_approval_and_reconcile(api, monkeypatch, destination):
     monkeypatch.setattr(
         cfg, "github_organization_id", api.get("/api/v1/me").json()["organization_id"]
     )
@@ -42,6 +70,11 @@ def test_approval_and_reconcile(api, monkeypatch):
     assert api.post(url + "/approve", json=payload).status_code == 409
     payload["preview"] = api.get(url).json()["preview"]
     assert api.post(url + "/approve", json={**payload, "assignee": "unknown"}).status_code == 409
+    destination["private"] = False
+    assert api.post(url + "/approve", json=payload).status_code == 409
+    review = api.get(url).json()
+    assert review["destination"]["private"] is False
+    payload["preview"] = review["preview"]
     assert not calls
     assert api.post(url + "/approve", json=payload).status_code == 502
     assert api.get(url).json()["status"] == "uncertain"
@@ -49,9 +82,9 @@ def test_approval_and_reconcile(api, monkeypatch):
     monkeypatch.setattr(
         GitHub,
         "find",
-        lambda self, tid: {
-            "id": int(tid.int % 10**16),
-            "number": int(tid.int % 10**7),
+        lambda self, t: {
+            "id": int(t["id"].int % 10**16),
+            "number": int(t["id"].int % 10**7),
             "html_url": "https://github.com/team/sandbox/issues/1",
             "state": "open",
         },
@@ -148,7 +181,7 @@ def test_verify_before_reuse(api, monkeypatch):
     assert newer["id"] in x["developers"][0]["resolutions"]
 
 
-def test_missing_cli_and_late_response(api, monkeypatch):
+def test_missing_cli_and_late_response(api, monkeypatch, destination):
     import subprocess
 
     from app.repositories.db import session
@@ -182,6 +215,7 @@ def test_missing_cli_and_late_response(api, monkeypatch):
     assert api.post(url + "/approve", json=approval).status_code == 503
     draft = api.get(url).json()
     assert draft["status"] == "draft" and not draft["approved_by"]
+    approval["preview"] = draft["preview"]
 
     def late(self, t, owner):
         assert owner == "demo"
@@ -199,3 +233,102 @@ def test_missing_cli_and_late_response(api, monkeypatch):
 
     monkeypatch.setattr(GitHub, "create", late)
     assert api.post(url + "/approve", json=approval).json()["status"] == "verified"
+
+
+def test_rejected_and_interrupted_publication(api, monkeypatch, destination):
+    from app.repositories.db import session
+    from app.security.auth import LOCAL_SUBJECT
+
+    monkeypatch.setattr(
+        cfg, "github_organization_id", api.get("/api/v1/me").json()["organization_id"]
+    )
+    monkeypatch.setattr(cfg, "github_repository", "team/sandbox")
+    monkeypatch.setattr(cfg, "github_token", "fixture")
+    monkeypatch.setattr(
+        GitHub, "inspect", lambda self: {"repository": self.repo, "collaborators": []}
+    )
+    monkeypatch.setattr(triage, "extract", lambda _: ([issue], 30))
+    api.post(
+        "/api/v1/integrations/github/connect", json={"repository": "team/sandbox"}
+    ).raise_for_status()
+    f = api.post(
+        "/api/v1/feedback",
+        json={**records(api), "original_content": "Slow dashboard", "confirmed": True},
+    ).json()
+    job = api.post("/api/v1/feedback/" + f["id"] + "/process", json={}).json()
+    tid = api.get("/api/v1/agent-runs/" + job["id"]).json()["result"]["ticket_ids"][0]
+    url = "/api/v1/tickets/" + tid
+
+    def approve():
+        return api.post(
+            url + "/approve", json={"approved": True, "preview": api.get(url).json()["preview"]}
+        )
+
+    for code in (429, 422):
+        monkeypatch.setattr(
+            httpx, "request", lambda *args, status=code, **kwargs: httpx.Response(status)
+        )
+        assert approve().status_code == (429 if code == 429 else 409)
+        draft = api.get(url).json()
+        assert draft["status"] == "draft" and not draft["approved_by"]
+
+    def timeout(*args, **kwargs):
+        raise httpx.ReadTimeout("fixture")
+
+    monkeypatch.setattr(httpx, "request", timeout)
+    assert approve().status_code == 502
+    assert approve().status_code == 409
+    payload = {"checked_repository": True, "publication_id": api.get(url).json()["publication_id"]}
+    assert api.post(url + "/recover", json=payload).status_code == 409
+    with session(LOCAL_SUBJECT) as (db, _):
+        db.execute(
+            "update tickets set publication_started_at=now()-interval '6 minutes' where id=%s",
+            (tid,),
+        )
+    monkeypatch.setattr(GitHub, "find", lambda *_: {"id": 1})
+    assert api.post(url + "/recover", json=payload).status_code == 409
+    monkeypatch.setattr(GitHub, "find", lambda *_: None)
+    assert (
+        api.post(url + "/recover", json={**payload, "checked_repository": False}).status_code == 409
+    )
+    assert (
+        api.post(url + "/recover", json={**payload, "publication_id": str(uuid4())}).status_code
+        == 409
+    )
+    assert api.post(url + "/recover", json=payload).is_success
+    assert api.post(url + "/recover", json=payload).status_code == 409
+    assert api.get(url).json()["status"] == "review"
+    assert api.patch(url, json={"title": "Check the draft", "body": "Reviewed again"}).is_success
+
+
+def test_reconciliation_checks_unique_author_and_body(monkeypatch):
+    monkeypatch.setattr(cfg, "github_organization_id", "test")
+    monkeypatch.setattr(cfg, "github_repository", "team/sandbox")
+    monkeypatch.setattr(cfg, "github_token", "fixture")
+    gh = GitHub("test")
+    t = {
+        "title": "Delay",
+        "body": "Slow",
+        "publication_id": uuid4(),
+        "publication_author": 52,
+        "publication_started_at": datetime.now(UTC),
+    }
+    row = {
+        "title": "Delay",
+        "user": {"id": 52},
+        "body": gh.body(t),
+        "created_at": datetime.now(UTC).isoformat(),
+    }
+    rows = [row]
+    monkeypatch.setattr(gh, "request", lambda path: rows)
+    assert gh.find(t) == row
+    for bad in [
+        [{**row, "user": {"id": 75}}],
+        [{**row, "body": "edited" + row["body"]}],
+        [row, row],
+    ]:
+        rows[:] = bad
+        with pytest.raises(HTTPException, match="Conflicting"):
+            gh.find(t)
+    rows[:] = [{**row, "pull_request": {}}]
+    assert gh.find(t) is None

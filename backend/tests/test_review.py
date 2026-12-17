@@ -34,15 +34,16 @@ def test_claim_is_conditional(api):
 
 
 def test_interrupted_runs_release_feedback(api, db):
+    from app.api.v1.endpoints.runs import BOOT, recover
+
     f = submit(api)
     conn, a = db
     for state in ["queued", "running"]:
         rid = conn.execute(
             """insert into agent_runs(organization_id,feedback_id,actor_id,memory_mode,experiment,execution_status,started_at)
-           values (%s,%s,%s,false,false,%s,now()-interval '3 minutes') returning id""",
-            (a.organization_id, f["id"], a.id, state),
+           values (%s,%s,%s,false,false,%s,%s::timestamptz-interval '1 second') returning id""",
+            (a.organization_id, f["id"], a.id, state, BOOT),
         ).fetchone()["id"]
-        from app.api.v1.endpoints.runs import recover
 
         recover(conn)
         r = conn.execute("select * from agent_runs where id=%s", (rid,)).fetchone()

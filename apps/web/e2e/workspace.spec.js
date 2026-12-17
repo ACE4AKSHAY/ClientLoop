@@ -136,6 +136,10 @@ test("a successful edit survives a failed refresh", async ({ page }) => {
 test("inspect a saved comparison and its source at mobile width", async ({
   page,
 }) => {
+  let loads = 0;
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname === "/api/v1/workspace") loads++;
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   const off = {
     developers: [],
@@ -199,6 +203,7 @@ test("inspect a saved comparison and its source at mobile width", async ({
     "href",
     "/tickets/previous",
   );
+  expect(loads).toBe(2); // Sign-in and one refresh on completed run, even without polling.
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);

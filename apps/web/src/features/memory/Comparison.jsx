@@ -143,14 +143,12 @@ export function Run({ rid, embedded }) {
     useWorkspace();
   const [refreshError, setRefreshError] = useState("");
   const { item: r, error } = useRecord("agent-runs/" + (rid || id));
-  const watching = useRef();
+  const refreshed = useRef();
   useEffect(() => {
-    if (!r || embedded) return;
-    if (!r.completed_at) watching.current = r.id;
-    else if (watching.current === r.id) {
-      watching.current = undefined;
-      refresh().catch((e) => setRefreshError(e.message));
-    }
+    if (!r?.completed_at || embedded || refreshed.current === r.id) return;
+    refreshed.current = r.id;
+    setRefreshError("");
+    refresh().catch((e) => setRefreshError(e.message));
   }, [r?.id, r?.completed_at, embedded]);
   if (!r) return <Pending error={error} />;
   const source = feedback.find((f) => f.id === r.feedback_id);

@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import time
+from datetime import datetime, timedelta
 
 import httpx
 from fastapi import HTTPException
@@ -11,7 +12,11 @@ from fastapi import HTTPException
 from app.core.config import cfg
 
 
-class NotDispatched(HTTPException):
+class Rejected(HTTPException):
+    """Definitive refusal. Timeouts and ambiguous responses must never use this path."""
+
+
+class NotDispatched(Rejected):
     """The CLI could not start, so a fresh approval is safe."""
 
     def __init__(self):
@@ -32,7 +37,7 @@ class GitHub:
 
     def request(self, path="", data=None):
         method = "GET" if data is None else "POST"
-        endpoint = "/repos/" + self.repo + path
+        endpoint = path if path == "/user" else "/repos/" + self.repo + path
         for attempt in range(2):
             try:
                 if cfg.github_token:
@@ -51,7 +56,11 @@ class GitHub:
                         or r.headers.get("x-ratelimit-remaining") == "0"
                         and r.status_code == 403
                     ):
-                        raise HTTPException(429, "GitHub rate limit reached. Retry after reset.")
+                        raise Rejected(429, "GitHub rate limit reached. Retry after reset.")
+                    if data is not None and r.status_code in (400, 401, 403, 404, 410, 422):
+                        raise Rejected(
+                            409, "GitHub rejected the issue. Check permissions and the draft."
+                        )
                     r.raise_for_status()
                     return r.json()
                 command = ["gh", "api", endpoint, "--method", method]
@@ -70,8 +79,16 @@ class GitHub:
                 except OSError as exc:
                     raise NotDispatched() from exc
                 if out.returncode:
-                    if "rate limit" in out.stderr.lower():
-                        raise HTTPException(429, "GitHub rate limit reached.")
+                    if "(HTTP 429)" in out.stderr or (
+                        "(HTTP 403)" in out.stderr and "rate limit" in out.stderr.lower()
+                    ):
+                        raise Rejected(429, "GitHub rate limit reached. Retry after reset.")
+                    if data is not None and re.search(
+                        r"\(HTTP (400|401|403|404|410|422)\)", out.stderr
+                    ):
+                        raise Rejected(
+                            409, "GitHub rejected the issue. Check permissions and the draft."
+                        )
                     raise HTTPException(502, "GitHub CLI did not confirm the request.")
                 return json.loads(out.stdout)
             except (httpx.HTTPError, OSError, subprocess.TimeoutExpired, ValueError) as exc:
@@ -80,7 +97,7 @@ class GitHub:
                 time.sleep(0.5)
         raise HTTPException(502, "GitHub unavailable.")
 
-    def inspect(self):
+    def destination(self):
         info = self.request()
         if (
             info["full_name"].lower() != self.repo.lower()
@@ -89,31 +106,59 @@ class GitHub:
         ):
             raise HTTPException(409, "Repository must be active with Issues enabled.")
         return {
+            "id": info["id"],
             "repository": info["full_name"],
             "private": info["private"],
             "url": info["html_url"],
+        }
+
+    def inspect(self):
+        return {
+            **self.destination(),
             "collaborators": [c["login"] for c in self.request("/collaborators?per_page=100")],
             "labels": [l["name"] for l in self.request("/labels?per_page=100")],
         }
 
+    @staticmethod
+    def body(ticket):
+        return ticket["body"] + "\n\n<!-- clientloop:" + str(ticket["publication_id"]) + " -->"
+
     def create(self, ticket, assignee):
         data = {
             "title": ticket["title"],
-            "body": ticket["body"] + "\n\n<!-- clientloop:" + str(ticket["id"]) + " -->",
+            "body": self.body(ticket),
         }
         if assignee:
             data["assignees"] = [assignee]
         return self.request("/issues", data)
 
-    def find(self, tid):
-        marker = "<!-- clientloop:" + str(tid) + " -->"
+    def find(self, ticket):
+        if not ticket["publication_id"] or not ticket["publication_author"]:
+            raise HTTPException(
+                409, "Legacy submission. Review its GitHub history with the operator."
+            )
+        marker = "<!-- clientloop:" + str(ticket["publication_id"]) + " -->"
+        cutoff = ticket["publication_started_at"] - timedelta(minutes=1)
+        found = None
         for page in range(1, 6):
-            rows = self.request(f"/issues?state=all&per_page=100&page={page}")
+            rows = self.request(
+                f"/issues?state=all&sort=created&direction=desc&per_page=100&page={page}"
+            )
             for row in rows:
-                if "pull_request" not in row and marker in (row.get("body") or ""):
-                    return row
+                if datetime.fromisoformat(row["created_at"]) < cutoff:
+                    return found
+                if "pull_request" in row or marker not in (row.get("body") or ""):
+                    continue
+                if (
+                    found
+                    or (row.get("user") or {}).get("id") != ticket["publication_author"]
+                    or row.get("title") != ticket["title"]
+                    or row["body"] != self.body(ticket)
+                ):
+                    raise HTTPException(
+                        409, "Conflicting GitHub evidence. Inspect the issue and author."
+                    )
+                found = row
             if len(rows) < 100:
-                break
-        raise HTTPException(
-            409, "No matching issue found. Inspect GitHub before retrying an uncertain submission."
-        )
+                return found
+        raise HTTPException(409, "Search limit reached. Inspect the repository with the operator.")
