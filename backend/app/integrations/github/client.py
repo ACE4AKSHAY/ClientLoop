@@ -11,6 +11,15 @@ from fastapi import HTTPException
 from app.core.config import cfg
 
 
+class NotDispatched(HTTPException):
+    """The CLI could not start, so a fresh approval is safe."""
+
+    def __init__(self):
+        super().__init__(
+            503, "GitHub CLI could not start. Check the installation and retry approval."
+        )
+
+
 class GitHub:
     def __init__(self, org):
         if str(org) != cfg.github_organization_id or not re.fullmatch(
@@ -48,15 +57,18 @@ class GitHub:
                 command = ["gh", "api", endpoint, "--method", method]
                 if data is not None:
                     command += ["--input", "-"]
-                out = subprocess.run(
-                    command,
-                    input=json.dumps(data) if data is not None else None,
-                    text=True,
-                    encoding="utf-8",
-                    capture_output=True,
-                    timeout=25,
-                    check=False,
-                )
+                try:
+                    out = subprocess.run(
+                        command,
+                        input=json.dumps(data) if data is not None else None,
+                        text=True,
+                        encoding="utf-8",
+                        capture_output=True,
+                        timeout=25,
+                        check=False,
+                    )
+                except OSError as exc:
+                    raise NotDispatched() from exc
                 if out.returncode:
                     if "rate limit" in out.stderr.lower():
                         raise HTTPException(429, "GitHub rate limit reached.")

@@ -82,6 +82,7 @@ export function Profile() {
                   repository_url: d.repository_url || null,
                 })
               }
+              resetOnSuccess
               label="Create project"
             >
               <Field label="Project name" name="name" />
@@ -109,6 +110,7 @@ export function Profile() {
             <details>
               <summary>Add contact</summary>
               <Form
+                resetOnSuccess
                 submit={(d) =>
                   api("clients/" + id + "/contacts", {
                     ...d,

@@ -77,7 +77,11 @@ def workspace(subject: UUID = Depends(identity)):
         yield state
 
 
-def admin(state=Depends(workspace)):
+# End the transaction before FastAPI sends the response, including admin writes.
+work_scope = Depends(workspace, scope="function")
+
+
+def admin(state=work_scope):
     if state[1].role != "admin":
         raise HTTPException(403, "Workspace admin required.")
     return state

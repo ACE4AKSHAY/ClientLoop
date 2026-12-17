@@ -24,7 +24,7 @@ Use the repository's render.yaml blueprint or configure the service manually. Co
 * Use Python 3.12 and install backend/requirements.txt with pip. Launch uvicorn as in the blueprint with Render's PORT variable. Use /health and a single process.
 * Set APP_MODE=supabase, MEMORY_PROVIDER=hindsight and ALLOWED_ORIGIN to the exact Vercel origin without a trailing slash.
 * Set DATABASE_URL for the restricted role, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, GROQ_API_KEY, HINDSIGHT_URL and HINDSIGHT_API_KEY on the service. For GitHub add GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_ORGANIZATION_ID. Never send the migration password or the local CLI adapter to Render.
-* Free instances may sleep. A stopped process cannot resume an in-flight background task. See [Render FastAPI](https://render.com/docs/deploy-fastapi) and [free service limits](https://render.com/docs/free).
+* Free instances may sleep. On a single-instance restart, the first workspace run lookup marks interrupted jobs failed so the operator can retry. Confirm the proxy hop count described in [access and data handling](security.md). See [Render FastAPI](https://render.com/docs/deploy-fastapi) and [free service limits](https://render.com/docs/free).
 
 ## Vercel frontend
 

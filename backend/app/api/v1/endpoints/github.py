@@ -1,3 +1,5 @@
+import json
+from hashlib import sha256
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -6,10 +8,10 @@ from pydantic import Field
 
 from app.agents.extraction.service import minimize
 from app.core.config import cfg
-from app.integrations.github.client import GitHub
+from app.integrations.github.client import GitHub, NotDispatched
 from app.repositories.db import audit, one, session
 from app.schemas.intake import Form, Repository
-from app.security.auth import admin, identity, workspace
+from app.security.auth import admin, identity, work_scope
 
 router = APIRouter()
 
@@ -20,8 +22,15 @@ class Destination(Form):
 
 class Approval(Form):
     approved: bool
+    preview: str | None = Field(default=None, max_length=64)
     reviewed: bool = False
     assign: bool = False
+    assignee: str | None = Field(default=None, max_length=39)
+
+
+def preview(t, repo):
+    content = json.dumps([str(t["id"]), t["title"], t["body"], repo])
+    return sha256(content.encode()).hexdigest()
 
 
 def connection(db):
@@ -29,7 +38,7 @@ def connection(db):
 
 
 @router.get("/integrations/github/status")
-def status(state=Depends(workspace)):
+def status(state=work_scope):
     db, a = state
     return {
         "connection": connection(db),
@@ -65,20 +74,21 @@ TICKET = """select t.*, f.client_id,f.project_id,c.name client,p.name project,e.
 
 
 @router.get("/tickets")
-def tickets(state=Depends(workspace)):
+def tickets(state=work_scope):
     return state[0].execute(TICKET + " order by t.created_at desc").fetchall()
 
 
 @router.get("/tickets/{tid}")
-def ticket(tid: UUID, state=Depends(workspace)):
+def ticket(tid: UUID, state=work_scope):
     db, _ = state
     t = one(db, TICKET + " where t.id=%s", tid)
+    t["preview"] = preview(t, t["repository"] or (connection(db) or {}).get("repository"))
     t["assignments"] = db.execute(
         "select a.*,d.name,d.github_username from assignments a join developers d on d.id=a.developer_id where a.ticket_id=%s",
         (tid,),
     ).fetchall()
     t["resolutions"] = db.execute(
-        "select * from resolutions where ticket_id=%s order by resolved_at desc", (tid,)
+        "select * from resolutions where ticket_id=%s order by resolved_at desc,id desc", (tid,)
     ).fetchall()
     t["sync"] = db.execute(
         "select * from ticket_sync where ticket_id=%s order by created_at desc", (tid,)
@@ -152,8 +162,22 @@ def approve(tid: UUID, data: Approval, subject: UUID = Depends(identity)):
         if t["status"] == "review" and not data.reviewed:
             raise HTTPException(409, "Review uncertain extraction before approving.")
         gh, info = check_destination(db, a, t)
+        if data.preview != preview(t, t["repository"] or gh.repo):
+            raise HTTPException(
+                409, "The draft or destination changed. Reload and review before publishing."
+            )
         assignee = None
-        if data.assign:
+        if data.assignee:
+            if data.assignee not in info["collaborators"] or data.assign:
+                raise HTTPException(409, "Choose one connected GitHub collaborator.")
+            assignee = data.assignee
+            db.execute(
+                """update assignments a set approved_by=%s from developers d
+                       where a.ticket_id=%s and d.id=a.developer_id and d.active_status
+                       and d.available and lower(d.github_username)=lower(%s)""",
+                (a.id, tid, assignee),
+            )
+        elif data.assign:
             dev = one(
                 db,
                 "select d.* from assignments a join developers d on d.id=a.developer_id where a.ticket_id=%s",
@@ -178,7 +202,25 @@ def approve(tid: UUID, data: Approval, subject: UUID = Depends(identity)):
     try:
         r = gh.create(t, assignee)
         with session(subject) as (db, a):
-            return record(db, a, t, r)
+            current = one(db, "select * from tickets where id=%s for update", tid)
+            if current["github_id"]:
+                return current
+            return record(db, a, current, r)
+    except NotDispatched as e:
+        # Only a failed process launch can be retried without reconciliation.
+        with session(subject) as (db, a):
+            current = one(db, "select * from tickets where id=%s for update", tid)
+            if current["github_id"]:
+                return current
+            db.execute(
+                """update tickets set repository=%s,status=%s,approved_by=null,
+                   reviewed=false,last_error=%s where id=%s""",
+                (t["repository"], t["status"], e.detail, tid),
+            )
+            if assignee:
+                db.execute("update assignments set approved_by=null where ticket_id=%s", (tid,))
+            audit(db, a, "publication not started", "ticket", tid)
+        raise
     except HTTPException as e:
         with session(subject) as (db, a):
             db.execute(

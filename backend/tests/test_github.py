@@ -35,7 +35,14 @@ def test_approval_and_reconcile(api, monkeypatch):
     url = "/api/v1/tickets/" + tid
     assert api.post(url + "/approve", json={"approved": False}).status_code == 409
     assert api.post(url + "/approve", json={"approved": True}).status_code == 409
-    payload = {"approved": True, "reviewed": True}
+    payload = {"approved": True, "reviewed": True, "preview": api.get(url).json()["preview"]}
+    assert api.patch(
+        url, json={"title": "Updated title", "body": "Revised after preview"}
+    ).is_success
+    assert api.post(url + "/approve", json=payload).status_code == 409
+    payload["preview"] = api.get(url).json()["preview"]
+    assert api.post(url + "/approve", json={**payload, "assignee": "unknown"}).status_code == 409
+    assert not calls
     assert api.post(url + "/approve", json=payload).status_code == 502
     assert api.get(url).json()["status"] == "uncertain"
     assert api.post(url + "/approve", json=payload).status_code == 409
@@ -94,7 +101,75 @@ def test_verify_before_reuse(api, monkeypatch):
         for d in api.get("/api/v1/clients/" + ids["client_id"] + "/memory").json()["documents"]
     )
     assert api.post(url + "/verify", json={"verification_source": "load test"}).json()["verified"]
-    assert api.post(url + "/confirm").json()["client_confirmed"]
+    newer = api.post(
+        "/api/v1/tickets/" + tid + "/resolve",
+        json={
+            "developer_id": dev["id"],
+            "root_cause": "slow scan",
+            "technical_explanation": "Another table scan",
+            "resolution_description": "Optimized slow dashboard query",
+            "changed_components": ["orders"],
+            "testing_evidence": "benchmark",
+        },
+    ).json()
+    latest = "/api/v1/resolutions/" + newer["id"]
+    assert api.post(latest + "/verify", json={"verification_source": "final test"}).is_success
+    assert api.post(url + "/confirm").status_code == 409
+    assert api.get("/api/v1/tickets/" + tid).json()["status"] == "verified"
+    assert api.post(latest + "/confirm").json()["client_confirmed"]
     x = submit("Dashboard loads slowly again")["decisions"][0]
     assert x["recurrence"]["kind"] == "possible regression"
-    assert x["developers"][0]["resolutions"] == [info["id"]]
+    assert newer["id"] in x["developers"][0]["resolutions"]
+
+
+def test_missing_cli_and_late_response(api, monkeypatch):
+    import subprocess
+
+    from app.repositories.db import session
+    from app.security.auth import LOCAL_SUBJECT
+
+    monkeypatch.setattr(
+        cfg, "github_organization_id", api.get("/api/v1/me").json()["organization_id"]
+    )
+    monkeypatch.setattr(cfg, "github_repository", "team/sandbox")
+    monkeypatch.setattr(cfg, "github_use_cli", True)
+    monkeypatch.setattr(
+        GitHub, "inspect", lambda self: {"repository": self.repo, "collaborators": ["demo"]}
+    )
+    monkeypatch.setattr(triage, "extract", lambda _: ([issue], 30))
+    assert api.post(
+        "/api/v1/integrations/github/connect", json={"repository": "team/sandbox"}
+    ).is_success
+    f = api.post(
+        "/api/v1/feedback",
+        json={**records(api), "original_content": "Slow dashboard", "confirmed": True},
+    ).json()
+    job = api.post("/api/v1/feedback/" + f["id"] + "/process", json={}).json()
+    tid = api.get("/api/v1/agent-runs/" + job["id"]).json()["result"]["ticket_ids"][0]
+    url = "/api/v1/tickets/" + tid
+    approval = {"approved": True, "preview": api.get(url).json()["preview"], "assignee": "demo"}
+
+    def missing(*args, **kwargs):
+        raise FileNotFoundError()
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert api.post(url + "/approve", json=approval).status_code == 503
+    draft = api.get(url).json()
+    assert draft["status"] == "draft" and not draft["approved_by"]
+
+    def late(self, t, owner):
+        assert owner == "demo"
+        with session(LOCAL_SUBJECT) as (db, _):
+            db.execute(
+                "update tickets set status='verified',github_id=%s where id=%s",
+                (t["id"].int % 10**16, tid),
+            )
+        return {
+            "id": 1,
+            "number": 1,
+            "html_url": "https://github.com/team/sandbox/issues/1",
+            "state": "open",
+        }
+
+    monkeypatch.setattr(GitHub, "create", late)
+    assert api.post(url + "/approve", json=approval).json()["status"] == "verified"

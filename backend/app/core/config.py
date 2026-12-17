@@ -23,6 +23,7 @@ class Config(BaseSettings):
     github_organization_id: str = ""
     github_token: str = ""
     github_use_cli: bool = False
+    trusted_proxy_hops: int = 0
 
 
 cfg = Config()

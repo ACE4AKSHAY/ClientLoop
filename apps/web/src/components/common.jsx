@@ -86,6 +86,7 @@ export function Form({
   children,
   submit,
   label = "Save",
+  resetOnSuccess = false,
   className = "",
   disabled = false,
 }) {
@@ -99,7 +100,7 @@ export function Form({
         const data = Object.fromEntries(new FormData(form));
         act(async () => {
           await submit(data);
-          if (form.isConnected) form.reset();
+          if (resetOnSuccess && form.isConnected) form.reset();
         });
       }}
     >

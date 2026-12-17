@@ -4,7 +4,7 @@ from threading import Lock
 from time import monotonic
 
 import psycopg
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -12,7 +12,8 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import router
 from app.core.config import cfg
 from app.repositories.db import pool
-from app.security.auth import login, logout, workspace
+from app.security.auth import login, logout, work_scope
+from app.security.limits import BodyLimit, client_ip
 
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="ClientLoop", version="1.0", lifespan=lifespan)
+app.add_middleware(BodyLimit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[cfg.allowed_origin],
@@ -42,12 +44,16 @@ lock = Lock()
 @app.middleware("http")
 async def limits(request: Request, call_next):
     path = request.url.path
-    if int(request.headers.get("content-length") or 0) > 100_000:
-        return JSONResponse({"detail": "Payload too large."}, 413)
     login_path = path.endswith("/login")
     with lock:
         now = monotonic()
-        key = (request.client.host if request.client else "", login_path)
+        key = (client_ip(request), login_path)
+        if len(hits) >= 4096 and key not in hits:
+            stale = [k for k, v in hits.items() if not v or now - v[-1] > 60]
+            for k in stale:
+                del hits[k]
+            if len(hits) >= 4096:
+                return JSONResponse({"detail": "Try again in a minute."}, 429)
         bucket = hits[key]
         while bucket and now - bucket[0] > 60:
             bucket.popleft()
@@ -92,7 +98,7 @@ app.post("/api/v1/logout")(logout)
 
 
 @app.get("/api/v1/me")
-def me(state=Depends(workspace)):
+def me(state=work_scope):
     return state[1]
 
 

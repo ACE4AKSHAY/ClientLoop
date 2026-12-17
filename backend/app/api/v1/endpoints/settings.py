@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from app.core.config import cfg
 from app.repositories.db import audit, one
 from app.schemas.intake import Form, Name
-from app.security.auth import admin, workspace
+from app.security.auth import admin, work_scope
 
 router = APIRouter()
 
@@ -13,7 +13,7 @@ class Organization(Form):
 
 
 @router.get("/settings")
-def settings(state=Depends(workspace)):
+def settings(state=work_scope):
     db, a = state
     org = one(db, "select name,id from organizations")
     return {

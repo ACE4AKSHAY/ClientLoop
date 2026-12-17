@@ -72,6 +72,7 @@ export default function Promises() {
       />
       <Section title="Add commitment">
         <Form
+          resetOnSuccess
           className="panel narrow"
           submit={(d) =>
             api("promises", {

@@ -11,3 +11,5 @@ Deleting a memory removes its provider document and provenance row. It does not 
 ## Limits before real customer use
 
 Use separate production credentials, replace any key previously shared in a screenshot, restrict origins, validate OAuth redirects and test data handling and backup recovery. A single API instance is suitable for the demo. Background tasks and local sessions are process-bound. Terminal audit rows are protected from edits by the application role. Hosting, backups and account recovery require separate operational review.
+
+The API bounds request data before parsing, including streaming bodies. The local server uses the socket address. Configure TRUSTED_PROXY_HOPS only behind a trusted ingress that appends a verified client address, counting from the right. The Render example assumes one such hop and disables Uvicorn header rewriting. Verify with two clients before hosting and adjust the hop count to the actual proxy chain. Use one API process per database for interrupted-run recovery.

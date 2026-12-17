@@ -41,3 +41,11 @@ POST to /feedback. Use the returned id in /feedback/{id}/process and send one of
 A 202 response contains the run id. Poll /agent-runs/{id} about once per second until complete, failed or retention_pending. Retry retention via memory/sync without republishing. The run contains stage durations, issue data, evidence, ticket IDs and both decisions when comparing.
 
 The API returns 401 for absent or expired credentials, 403 for a missing role, 404 for unavailable records, 409 for incompatible workflow state or duplicate references, 422 for validation errors, 429 for request limits and 502/503 for some provider failures. A failed asynchronous provider call is reported in the run. Never infer ticket creation from HTTP 202.
+
+Approval requires the preview returned by GET /tickets/{id}. Example body for an unassigned ticket:
+
+~~~json
+{"approved":true,"reviewed":true,"preview":"<value from the displayed draft>"}
+~~~
+
+An interrupted job is marked failed on the next workspace run list, status check or retry after a single-process API restart. A fresh run reuses existing drafts by source. Publication always requires an independent action.
