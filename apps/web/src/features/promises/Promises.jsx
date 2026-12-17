@@ -28,13 +28,18 @@ export default function Promises() {
             </div>
             <p>{p.description}</p>
             <div className="actions">
-              <small>{p.owner || "Unassigned"}</small>
+              <small>
+                {p.owner ||
+                  (p.responsible_user_id
+                    ? "Assigned to a teammate"
+                    : "Unassigned")}
+              </small>
               {p.ticket_id && (
                 <Link to={"/tickets/" + p.ticket_id}>View ticket</Link>
               )}
               {p.status === "pending" && (
                 <>
-                  {!p.owner && (
+                  {!p.responsible_user_id && (
                     <button
                       disabled={busy}
                       onClick={() =>

@@ -114,6 +114,8 @@ def recall(cid: UUID, data: Query, state=work_scope):
     db, a = state
     try:
         if data.shared:
+            if not service.settings(db, cid)["enabled"]:
+                raise HTTPException(409, "Memory disabled for this client.")
             one(db, "select id from projects where client_id=%s and id=%s", cid, data.project_id)
             if data.reflect:
                 raise HTTPException(409, "Use source links for shared engineering notes.")
@@ -122,7 +124,7 @@ def recall(cid: UUID, data: Query, state=work_scope):
             docs, reflection = service.recall(
                 db, cid, data.project_id, data.query, reflect=data.reflect
             )
-    except httpx.HTTPError:
+    except (httpx.HTTPError, RuntimeError, ValueError, KeyError):
         raise HTTPException(502, "Hindsight retrieval failed.")
     audit(
         db,

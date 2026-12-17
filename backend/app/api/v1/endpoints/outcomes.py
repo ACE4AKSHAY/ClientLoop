@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 
-from app.memory.service import settings, stage, sync
+from app.memory.service import settings, stage, stage_promise, sync
 from app.repositories.db import audit, one
 from app.schemas.intake import Form, Name
 from app.security.auth import admin, work_scope
@@ -180,7 +180,7 @@ def promise(data: Commitment, state=work_scope):
         data.ticket_id,
         a.id if data.take_ownership else None,
     )
-    stage(db, f, "promise", p["id"], p["description"], {})
+    stage_promise(db, f, p, {}, when=one(db, "select clock_timestamp() as ts")["ts"])
     audit(db, a, "created", "promise", p["id"])
     return p
 

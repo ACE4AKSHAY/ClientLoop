@@ -39,3 +39,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * Release handoff • Updated setup, demo rehearsal, credential boundaries, test report and hosting checklist. The deliverable is source and local verification only. The hosting operator owns public deployment, final HTTPS redirects, membership provisioning and proxy validation.
 
 * Workspace loading • Added GET /workspace and a small ticket projection. Existing detail routes remain available. Verified shared fields on the live local demo, one identity lookup and cross-organization isolation. Local checks passed with 29 Python tests, three Vitest, four Chrome scenarios including live Groq, Ruff and the production build. No schema change.
+
+* Evidence checks • Corrected manual commitment timestamps and deadlines, withheld unsupported reflection summaries, applied disabled policy to shared search and cleared stale search results. Fixed private assignee display. Verified 32 backend tests, 11 labelled rules, 3 Vitest, 4 Chrome scenarios in both isolated and live extraction modes, plus the production build. No migration or new provider required.

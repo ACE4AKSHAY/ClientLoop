@@ -13,3 +13,9 @@ Triage excludes the current message and applies a strict cutoff at its submissio
 The workflow retains client reports, pending commitments and verified outcomes. A preference, requirement or decision must contain a verbatim source quote. An admin can review and replace that category for the message. The editor stages changes for Sync. Older run evidence is a snapshot.
 
 To share a general engineering lesson, an admin must review a separate note on a verified resolution. Omit names, identifiers, addresses and URLs. Simple screening cannot guarantee anonymity. Only the approved text, opaque document ID, timestamp, category and organization scope go to the shared bank. Search it explicitly in Memory explorer. It cannot contribute to automatic triage or reflection. Disabling memory blocks retrieval for the source client. Delete expired documents in the explorer to remove them from Hindsight.
+
+## Reading a search result
+
+Reflection is shown only if every returned fact maps to a valid, visible, retained source within the result limit. Malformed or missing references suppress the generated answer. Valid source documents remain available. Changing the project, question, search mode or retention policy clears earlier results.
+
+A promise quoted during extraction takes its time from the original message. A commitment entered by hand takes the time of entry and includes the operator-supplied deadline, if any. Sync pending delivers the record. Completing the promise excludes it from future decisions. When the assignee belongs to the team but their profile is private, the tracker displays “Assigned to a teammate” and hides the claim action.
