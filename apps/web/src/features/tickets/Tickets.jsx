@@ -11,6 +11,7 @@ import {
   Options,
   Pending,
 } from "../../components/common";
+import { IssuePreview } from "../../components/IssuePreview";
 export function Tickets() {
   const { tickets } = useWorkspace();
   return (
@@ -56,7 +57,7 @@ export function Ticket() {
             <h3>Issue preview</h3>
             <Link to={"/feedback/" + t.feedback_id}>Source</Link>
           </div>
-          <p className="pre">{t.body}</p>
+          <IssuePreview body={t.body} />
         </article>
         <div>
           <article className="panel">

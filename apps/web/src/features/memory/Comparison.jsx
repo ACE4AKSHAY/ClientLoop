@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useWorkspace, useRecord } from "../../hooks/workspace";
 import {
   Header,
@@ -11,6 +11,7 @@ import {
   date,
 } from "../../components/common";
 import { Activities } from "../../components/Activities";
+import { IssuePreview } from "../../components/IssuePreview";
 export function Activity() {
   const { runs } = useWorkspace();
   return (
@@ -93,7 +94,7 @@ function Decision({ d, docs, heading, ms }) {
         <h3>{heading}</h3>
         <small>{ms} ms</small>
       </div>
-      <h2>{d.ticket.title}</h2>
+
       <dl>
         <dt>Evidence</dt>
         <dd>
@@ -107,7 +108,7 @@ function Decision({ d, docs, heading, ms }) {
         <dd>
           <Badge value={d.priority.level} />
         </dd>
-        <dt>Owner</dt>
+        <dt>Suggested owner</dt>
         <dd>
           {dev?.name || "Unassigned"}{" "}
           {dev && "· " + Math.round(dev.confidence * 100) + "% score"}
@@ -128,23 +129,31 @@ function Decision({ d, docs, heading, ms }) {
       )}
       {d.issue.review && <Badge value="review" />}
       {r.link_to && <Link to={"/tickets/" + r.link_to}>Review duplicate</Link>}
+      <div className="fill" aria-hidden="true" />
       <details>
         <summary>Draft preview</summary>
-        <p className="pre">{d.ticket.body}</p>
+        <IssuePreview body={d.ticket.body} />
       </details>
     </article>
   );
 }
 export function Run({ rid, embedded }) {
   const { id } = useParams();
-  const { refresh, navigate, api, act, busy, tickets } = useWorkspace();
+  const { refresh, navigate, api, act, busy, tickets, feedback } =
+    useWorkspace();
   const [refreshError, setRefreshError] = useState("");
   const { item: r, error } = useRecord("agent-runs/" + (rid || id));
+  const watching = useRef();
   useEffect(() => {
-    if (!embedded && r?.completed_at)
+    if (!r || embedded) return;
+    if (!r.completed_at) watching.current = r.id;
+    else if (watching.current === r.id) {
+      watching.current = undefined;
       refresh().catch((e) => setRefreshError(e.message));
-  }, [r?.completed_at, embedded]);
+    }
+  }, [r?.id, r?.completed_at, embedded]);
   if (!r) return <Pending error={error} />;
+  const source = feedback.find((f) => f.id === r.feedback_id);
   const x = r.result,
     paired = r.experiment;
   const existing = paired
@@ -169,30 +178,68 @@ export function Run({ rid, embedded }) {
       )}
       {x?.decisions && (
         <>
-          <Section title={embedded ? "Latest comparison" : "Decision"}>
+          {!embedded && source && (
+            <div className="run-source">
+              <strong>
+                {source.client} · {source.project}
+              </strong>
+              <p>{source.original_content}</p>
+            </div>
+          )}
+          {r.memory_mode && !x.timeline_checked && (
             <p className="muted">
-              {x.model} · {x.tokens} {paired ? "shared " : ""}tokens ·{" "}
-              {x.provider} · {x.latency_ms} ms total
+              Older analysis. Run again to exclude evidence recorded after the
+              report.
             </p>
+          )}
+          <section className="run-decisions" aria-label="Recommendations">
+            {embedded && <h2>Latest comparison</h2>}
             {x.decisions.map((d, i) => (
-              <div key={i} className={paired ? "pair results" : "results"}>
-                {paired && (
+              <div key={i}>
+                <div className="row result-title">
+                  <h2>{d.ticket.title}</h2>
+                  {r.memory_mode && (
+                    <a href="#evidence">
+                      {d.recurrence.feedback_ids.length} matching{" "}
+                      {d.recurrence.feedback_ids.length === 1
+                        ? "report"
+                        : "reports"}{" "}
+                      · {d.recurrence.resolution_ids.length} verified{" "}
+                      {d.recurrence.resolution_ids.length === 1
+                        ? "fix"
+                        : "fixes"}{" "}
+                      ↓
+                    </a>
+                  )}
+                </div>
+                <div className={paired ? "pair results" : "results"}>
+                  {paired && (
+                    <Decision
+                      heading="Memory off"
+                      ms={x.off.latency_ms}
+                      d={x.off.decisions[i]}
+                      docs={[]}
+                    />
+                  )}
                   <Decision
-                    heading="Memory off"
-                    ms={x.off.latency_ms}
-                    d={x.off.decisions[i]}
-                    docs={[]}
+                    heading={r.memory_mode ? "Memory on" : "Memory off"}
+                    ms={x.decision_ms}
+                    d={d}
+                    docs={x.evidence}
                   />
-                )}
-                <Decision
-                  heading={r.memory_mode ? "Memory on" : "Memory off"}
-                  ms={x.decision_ms}
-                  d={d}
-                  docs={x.evidence}
-                />
+                </div>
               </div>
             ))}
-          </Section>
+            <p className="run-meta">
+              {x.provider === "hindsight"
+                ? "Hindsight"
+                : x.provider === "local"
+                  ? "Local test memory"
+                  : "Memory off"}{" "}
+              · {x.model} · {x.tokens} {paired ? "shared " : ""}tokens ·{" "}
+              {x.latency_ms} ms total
+            </p>
+          </section>
           <div className="actions">
             {x.ticket_ids.map((t, i) => (
               <Link key={t + i} className="btn primary" to={"/tickets/" + t}>
@@ -230,20 +277,35 @@ export function Run({ rid, embedded }) {
               Retention pending. Retry in Memory explorer.
             </Link>
           )}
-          <Section title="Retrieved evidence">
-            <List
-              items={x.evidence}
-              empty="No past records supplied."
-              render={(m) => (
-                <>
-                  <Link to={"/feedback/" + m.feedback_id}>
-                    {m.category} · {date(m.occurred_at)}
-                  </Link>
-                  <p>{m.content}</p>
-                </>
-              )}
-            />
-          </Section>
+          <div id="evidence">
+            <Section title="Retrieved evidence">
+              <List
+                items={x.evidence}
+                empty="No past records supplied."
+                render={(m) => (
+                  <>
+                    <div className="row evidence-link">
+                      <Link to={"/feedback/" + m.feedback_id}>
+                        {m.category === "resolution"
+                          ? "Verified fix"
+                          : m.category}{" "}
+                        · {date(m.occurred_at, true)}
+                      </Link>
+                      {m.metadata?.ticket_id && (
+                        <Link to={"/tickets/" + m.metadata.ticket_id}>
+                          {m.metadata.issue_number
+                            ? "Issue #" + m.metadata.issue_number
+                            : "View ticket"}{" "}
+                          →
+                        </Link>
+                      )}
+                    </div>
+                    <p>{m.content}</p>
+                  </>
+                )}
+              />
+            </Section>
+          </div>
           <details>
             <summary>Extracted fields</summary>
             <pre>

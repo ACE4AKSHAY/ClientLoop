@@ -13,6 +13,9 @@ import { InboxTable } from "../feedback/Inbox";
 import { Activities } from "../../components/Activities";
 export default function Overview() {
   const { clients, feedback, tickets, promises, runs } = useWorkspace();
+  const latest = runs.find(
+    (r) => r.experiment && r.execution_status === "complete",
+  );
   const highPriority = tickets.filter(
     (t) =>
       ["high", "critical"].includes(t.priority) &&
@@ -80,14 +83,19 @@ export default function Overview() {
           Memory comparison
         </h2>
         <p>See how past fixes change a ticket recommendation.</p>
-        <Link className="btn" to="/compare">
-          Compare runs <ArrowRight />
-        </Link>
+        <div className="actions">
+          <Link className="btn" to="/compare">
+            Compare runs <ArrowRight />
+          </Link>
+          {latest && (
+            <Link to={"/activity/" + latest.id}>Latest comparison</Link>
+          )}
+        </div>
       </div>
       <Section title="Recent feedback" to="/feedback" link="View inbox">
         <InboxTable rows={feedback.slice(0, 3)} />
       </Section>
-      <Section title="Recent agent activity">
+      <Section title="Recent agent activity" to="/activity" link="View all">
         <Activities rows={runs.slice(0, 3)} />
       </Section>
       <section className="row">

@@ -55,7 +55,7 @@ export default function Shell({ children }) {
     document.title =
       (links.find((l) => l[0] === loc.pathname.split("/")[1])?.[1] ||
         "Workspace") + " · ClientLoop";
-  }, [loc]);
+  }, [loc.pathname]);
   return (
     <>
       <div className="mobileBar">
