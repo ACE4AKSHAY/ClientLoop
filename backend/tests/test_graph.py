@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 from test_intake import records
 
 from app.agents.developer_matching.rank import rank
@@ -32,7 +34,9 @@ def test_facts():
             "metadata": {"feature": "dashboard", "developer_id": "1"},
         }
     ]
-    rec = analyze(issue, "Slow dashboard", docs)
+    now = datetime.now(UTC)
+    docs[0]["occurred_at"] = now - timedelta(minutes=2)
+    rec = analyze(issue, "Slow dashboard", docs, reported_at=now)
     assert rec["kind"] == "possible regression"
     assert assess(issue, rec)["level"] == "high"
     dev = {
@@ -48,6 +52,10 @@ def test_facts():
     assert rank(issue, [dev], docs, rec)[0]["resolutions"] == ["r"]
     assert not rank(issue, [{**dev, "available": False}], docs, rec)
     assert analyze({**issue, "summary": "Wrong dashboard color"}, "color", docs)["kind"] == "new"
+    for time in [now, now + timedelta(minutes=1), None]:
+        docs[0]["occurred_at"] = time
+        early = analyze(issue, "Slow dashboard", docs, reported_at=now)
+        assert early["kind"] == "new" and not early["resolution_ids"]
 
 
 def test_flow(api, monkeypatch):

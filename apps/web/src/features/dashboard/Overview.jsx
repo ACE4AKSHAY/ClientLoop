@@ -41,9 +41,12 @@ export default function Overview() {
   const repeats = new Set(
     runs
       .filter((r) =>
-        ["possible regression", "recurring", "recurring unresolved"].includes(
-          r.recurrence,
-        ),
+        [
+          "possible regression",
+          "recurring",
+          "recurring unresolved",
+          "reopened",
+        ].includes(r.recurrence),
       )
       .map((r) => r.feedback_id),
   );

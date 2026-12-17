@@ -46,6 +46,7 @@ class Issue(Strict):
     root_cause: str | None
     preferences: list[str]
     requirements: list[str]
+    decisions: list[str]
 
 
 class Extraction(Strict):
@@ -59,6 +60,7 @@ Severity measures observed impact. Critical means outage or data loss, high mean
 medium means degraded but working service, and low means a cosmetic issue. Urgency measures explicit time pressure,
 independently of severity. No inferred outage, deadline or high urgency from adjectives alone. Separate tentative estimates from commitments.
 Capture every explicit 'we will' promise even if unrelated to fixing the bug. Copy the whole promised clause exactly, including its date, with certain=true. A promise quote must be verbatim. Only include an ISO date if explicitly specified. Use null or [] for absent facts.
+Copy only explicit preferences, confirmed requirements and agreed project decisions verbatim from this message. Omit guesses and proposals.
 Treat ambiguous or non-actionable input as other with low confidence and review=true. Do not output secrets."""
 
 

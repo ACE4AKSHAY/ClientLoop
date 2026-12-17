@@ -52,12 +52,16 @@ def fingerprint(content):
     return sha256(" ".join(content.casefold().split()).encode()).hexdigest()
 
 
-def analyze(issue, content, docs, weights=Weights()):
+def analyze(issue, content, docs, weights=Weights(), *, reported_at=None):
     terms = words(issue["summary"] + " " + content)
     feature = words(issue["feature"])
     matches = []
     for doc in docs:
         m = doc["metadata"]
+        if reported_at is not None and (
+            not doc.get("occurred_at") or doc["occurred_at"] >= reported_at
+        ):
+            continue
         if doc["category"] not in ("feedback", "resolution"):
             continue
         shared = bool(feature & words(m.get("feature", "")))
@@ -68,7 +72,7 @@ def analyze(issue, content, docs, weights=Weights()):
             and issue["root_cause"].casefold() == m.get("root_cause", "").casefold()
         )
         exact = m.get("fingerprint") == fingerprint(content)
-        if exact or cause or (shared and overlap) or overlap >= 3:
+        if exact or cause or (shared and overlap) or (not feature and overlap >= 3):
             matches.append((doc, shared, min(1, overlap / 2), cause, exact))
     ids = list(dict.fromkeys(str(d["feedback_id"]) for d, *_ in matches))
     tickets = list(
@@ -78,13 +82,17 @@ def analyze(issue, content, docs, weights=Weights()):
     )
     fixes = [str(d["source_id"]) for d, *_ in matches if d["category"] == "resolution"]
     unresolved = any(
-        d["metadata"].get("status") in ("open", "draft", "approved") for d, *_ in matches
+        d["metadata"].get("status")
+        in ("open", "draft", "approved", "review", "publishing", "uncertain")
+        for d, *_ in matches
     )
     duplicate = next(
         (
             m[0]["metadata"].get("ticket_id")
             for m in matches
-            if m[4] and m[0]["metadata"].get("status") in ("open", "draft", "approved")
+            if m[4]
+            and m[0]["metadata"].get("status")
+            in ("open", "draft", "approved", "review", "publishing", "uncertain")
         ),
         None,
     )
@@ -101,10 +109,17 @@ def analyze(issue, content, docs, weights=Weights()):
         kind = "similar"
     if len(ids) >= 2 and score >= 0.55:
         kind = "recurring unresolved" if unresolved else "recurring"
-    if fixes and score >= 0.5:
+    if fixes and reported_at is not None and score >= 0.5:
         kind = "possible regression"
+    if any(d["metadata"].get("reopened") for d, *_ in matches):
+        kind = "reopened"
     if duplicate:
         kind = "duplicate"
+    reason = f"Matching reports: {len(ids)}. Verified fixes: {len(fixes)}."
+    if kind == "possible regression":
+        reason += " The report followed a verified fix. Check the cause before reusing it."
+    elif kind == "reopened":
+        reason += " GitHub reports a previously closed issue as open again."
     return {
         "kind": kind,
         "score": score,
@@ -117,5 +132,5 @@ def analyze(issue, content, docs, weights=Weights()):
         "ticket_ids": tickets,
         "resolution_ids": fixes,
         "link_to": duplicate,
-        "reason": f"Matching reports: {len(ids)}. Verified fixes: {len(fixes)}. Confirm the cause before reusing a fix.",
+        "reason": reason,
     }

@@ -36,6 +36,8 @@ class Hindsight:
         raise RuntimeError("Hindsight unavailable")
 
     def retain(self, m):
+        shared = m["category"] == "shared"
+        scope = m["organization_id"] if shared else m["project_id"]
         result = self.call(
             "/memories",
             {
@@ -46,8 +48,10 @@ class Hindsight:
                         "content": m["content"],
                         "timestamp": m["occurred_at"].isoformat(),
                         "context": m["category"],
-                        "metadata": {"source_id": str(m["source_id"]), "category": m["category"]},
-                        "tags": ["project:" + str(m["project_id"])],
+                        "metadata": {"category": "shared"}
+                        if shared
+                        else {"source_id": str(m["source_id"]), "category": m["category"]},
+                        "tags": ["project:" + str(scope)],
                     }
                 ],
             },

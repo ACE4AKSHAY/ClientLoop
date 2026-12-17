@@ -31,6 +31,7 @@ def test_extraction_is_bounded_and_has_no_tools(monkeypatch):
             "suggested_priority": "low",
             "preferences": [],
             "requirements": [],
+            "decisions": [],
             "references": [],
             "deadlines": [],
             "developers": [],

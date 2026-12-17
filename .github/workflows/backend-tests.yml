@@ -26,6 +26,7 @@ jobs:
       - run: python scripts/migrate.py
       - run: ruff check backend/app backend/tests scripts
       - run: cd backend && pytest -q
+      - run: python scripts/evaluate_rules.py
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 10
