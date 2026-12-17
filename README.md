@@ -12,6 +12,8 @@ ClientLoop turns a client report into a reviewable engineering ticket. It recall
 
 Install Git, Python 3.12, Node.js 22.12+ and Docker with Compose. Start Docker, then run these commands in PowerShell. If you already cloned the repo, start in its root and skip the first two lines.
 
+On Windows, choose a folder that restricts access to your account. The generated `.env` inherits the folder's permissions.
+
 ~~~powershell
 git clone https://github.com/ranaprathap-codes/ClientLoop.git
 Set-Location ClientLoop
@@ -22,7 +24,9 @@ npm.cmd --prefix apps/web ci
 python scripts/init_local.py
 ~~~
 
-The script creates a private `.env` in the repo root. Skip `init_local.py` if that file already exists. Never share or commit it. On macOS or Linux, use `cd`, `python3.12 -m venv .venv`, `source .venv/bin/activate` and `npm` in place of their Windows equivalents.
+Skip `init_local.py` if the root `.env` already exists. Never share or commit it.
+
+On macOS or Linux, use `cd`, `python3.12 -m venv .venv`, `source .venv/bin/activate` and `npm`. The script creates new `.env` files with owner-only permissions (`0600`). For an existing file, run `chmod 600 .env` before adding keys.
 
 ### 2. Start the database and API
 
@@ -58,7 +62,12 @@ Keep the API running. In a second terminal at the repo root, run `npm.cmd --pref
 
 ## Which keys do I need?
 
-Add only the settings you need to the root `.env` and restart the API. The defaults are in [`.env.example`](.env.example).
+Add only the settings you need to the root `.env`. See [`.env.example`](.env.example) for defaults.
+
+- **Python API** — Stop Uvicorn and rerun the command from step 2.
+- **Docker API** — Run `docker compose up -d api` to recreate the container with the changed settings. A restart alone keeps the old environment.
+
+Sign back in and check **Integrations** for the expected services and GitHub repository before analyzing feedback, syncing memory or publishing issues.
 
 | To try | Settings |
 | --- | --- |
