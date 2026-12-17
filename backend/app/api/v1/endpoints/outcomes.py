@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 
 from app.memory.service import settings, stage, stage_promise, sync
-from app.repositories.db import audit, one
+from app.repositories.db import audit, one, session
 from app.schemas.intake import Form, Name
-from app.security.auth import admin, work_scope
+from app.security.auth import admin, identity, work_scope
 
 router = APIRouter()
 
@@ -85,8 +85,17 @@ def retain_fix(db, f, r):
 
 
 @router.post("/resolutions/{rid}/verify")
-def verify(rid: UUID, data: Verification, state=Depends(admin)):
-    db, a = state
+def verify(rid: UUID, data: Verification, subject: UUID = Depends(identity)):
+    with session(subject) as state:
+        db, a = admin(state)
+        r, cid = save_verification(db, a, rid, data)
+    # Verification and the staged document must commit before contacting Hindsight.
+    if cid:
+        r["retention"] = sync(subject, cid)
+    return r
+
+
+def save_verification(db, a, rid, data):
     r = one(
         db,
         """update resolutions set verified=true,verified_at=clock_timestamp(),verified_by=%s,verification_source=%s
@@ -105,10 +114,10 @@ def verify(rid: UUID, data: Verification, state=Depends(admin)):
     db.execute("update tickets set status='verified' where id=%s", (r["ticket_id"],))
     db.execute("update feedback set processing_status='resolved' where id=%s", (info["id"],))
     audit(db, a, "verified", "resolution", rid)
-    if settings(db, info["client_id"])["enabled"]:
+    if settings(db, info["client_id"], writing=True)["enabled"]:
         retain_fix(db, info, {**r, **{k: info[k] for k in ("developer", "feature", "title")}})
-        r["retention"] = sync(db, info["client_id"])
-    return r
+        return r, info["client_id"]
+    return r, None
 
 
 @router.post("/resolutions/{rid}/confirm")

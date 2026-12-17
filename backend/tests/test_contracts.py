@@ -15,7 +15,8 @@ from app.agents.recurrence.score import analyze, fingerprint
 from app.core.config import cfg
 from app.memory import service
 from app.memory.hindsight.client import Hindsight
-from app.security.auth import identity
+from app.repositories.db import session
+from app.security.auth import LOCAL_SUBJECT, identity
 from app.workflows.nodes.store import promise_date
 
 
@@ -124,7 +125,8 @@ def test_retention_retry_and_provenance(api, db, monkeypatch):
         "/api/v1/feedback", json={**ids, "original_content": "slow dashboard", "confirmed": True}
     ).json()
     row = conn.execute("select * from feedback where id=%s", (f["id"],)).fetchone()
-    doc = service.stage(conn, row, "feedback", row["id"], "slow dashboard", {})
+    with session(LOCAL_SUBJECT) as (writer, _):
+        doc = service.stage(writer, row, "feedback", row["id"], "slow dashboard", {})
     monkeypatch.setattr(cfg, "memory_provider", "hindsight")
     monkeypatch.setattr(cfg, "hindsight_api_key", "unit")
     ids_sent = []
@@ -135,8 +137,8 @@ def test_retention_retry_and_provenance(api, db, monkeypatch):
             raise httpx.ReadTimeout("test fixture")
 
     monkeypatch.setattr(Hindsight, "retain", send)
-    assert service.sync(conn, row["client_id"])["failed"] == 1
-    assert service.sync(conn, row["client_id"])["saved"] == 1
+    assert service.sync(LOCAL_SUBJECT, row["client_id"])["failed"] == 1
+    assert service.sync(LOCAL_SUBJECT, row["client_id"])["saved"] == 1
     assert ids_sent == [doc["id"], doc["id"]]
     monkeypatch.setattr(
         Hindsight, "query", lambda *args: ([{"document_id": str(uuid4())}], "unsupported answer")

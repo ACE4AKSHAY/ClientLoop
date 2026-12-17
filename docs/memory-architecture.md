@@ -16,7 +16,7 @@ To share a general engineering lesson, an admin must review a separate note on a
 
 ## Sync and deletion
 
-A sync holds a shared lock on the client policy for the batch. Disabling waits for in-flight sends to finish. Once the change commits, subsequent syncs cannot send. Local search may read a retained record without changing its delivery status. Edited or retried documents carry a separate flag if the provider may hold a copy. A local-only pending note can be deleted without Hindsight credentials. For a possible remote copy, an unavailable provider leaves the ledger intact so an administrator can retry.
+A Hindsight sync first commits a possible-delivery flag for up to ten eligible documents. A separate transaction rechecks the policy, delivery status, selected IDs and run before sending. A crash after provider acceptance leaves enough information to delete the remote copy. A crash before sending can also leave a flag. A missing remote document counts as deleted. A sync holds a shared lock on the client policy while sending. Disabling waits for in-flight sends to finish. Once the change commits, subsequent syncs cannot send. Verification commits its outcome and any eligible staged fix before attempting delivery. A policy disabled between transactions stops delivery. Local search may read a retained record without changing its delivery status. Edited or retried documents carry a separate flag if the provider may hold a copy. A local-only pending note can be deleted without Hindsight credentials. For a possible remote copy, an unavailable provider leaves the ledger intact so an administrator can retry.
 
 ## Reading a search result
 
