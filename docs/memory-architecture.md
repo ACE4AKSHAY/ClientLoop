@@ -10,9 +10,13 @@ Use MEMORY_PROVIDER=hindsight for the competition. Local mode is an explicitly l
 
 Triage excludes the current message and applies a strict cutoff at its submission time. A resolution also needs a verification time earlier than the message. The explorer searches current knowledge without this cutoff. Current ticket status, available developers and open commitments are live operational data. Replaying an old message does not recreate every past state.
 
-The workflow retains client reports, pending commitments and verified outcomes. A preference, requirement or decision must contain a verbatim source quote. An admin can review and replace that category for the message. The editor stages changes for Sync. Older run evidence is a snapshot.
+The workflow retains client reports, pending commitments and verified outcomes. A preference, requirement or decision must contain a verbatim source quote. An admin can review and replace that category for the message. Automatic quotes only insert missing records. The editor stages changes for Sync. Manually entered promises keep their own entry times even when memory is disabled. Extracted commitments inherit the report time. Older run evidence is a snapshot.
 
 To share a general engineering lesson, an admin must review a separate note on a verified resolution. Omit names, identifiers, addresses and URLs. Simple screening cannot guarantee anonymity. Only the approved text, opaque document ID, timestamp, category and organization scope go to the shared bank. Search it explicitly in Memory explorer. It cannot contribute to automatic triage or reflection. Disabling memory blocks retrieval for the source client. Delete expired documents in the explorer to remove them from Hindsight.
+
+## Sync and deletion
+
+A sync holds a shared lock on the client policy for the batch. Disabling waits for in-flight sends to finish. Once the change commits, subsequent syncs cannot send. Local search may read a retained record without changing its delivery status. Edited or retried documents carry a separate flag if the provider may hold a copy. A local-only pending note can be deleted without Hindsight credentials. For a possible remote copy, an unavailable provider leaves the ledger intact so an administrator can retry.
 
 ## Reading a search result
 

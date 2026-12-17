@@ -36,7 +36,7 @@ cases = [
     ([record("prior", "resolution")], "possible regression", "high"),
     ([record("later", "resolution", days=1)], "new", "medium"),
     ([record("same", "resolution", days=0)], "new", "medium"),
-    ([record("again", status="open", reopened=True)], "reopened", "high"),
+    ([record("again", status="open", reopened_at=now - timedelta(hours=1))], "reopened", "high"),
     (
         [record("earlier", status="open", ticket_id="t1", fingerprint=fingerprint(text))],
         "duplicate",

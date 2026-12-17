@@ -117,14 +117,16 @@ def retain(state: RunState):
                         if len(q.strip()) >= 4 and q.strip() in f["original_content"]
                     )
                 )
-                if (
-                    quotes
-                    and not db.execute(
-                        "select 1 from memories where category=%s and source_id=%s",
-                        (category, f["id"]),
-                    ).fetchone()
-                ):
-                    stage(db, f, category, f["id"], " • ".join(quotes), {"verbatim": True})
+                if quotes:
+                    stage(
+                        db,
+                        f,
+                        category,
+                        f["id"],
+                        " • ".join(quotes),
+                        {"verbatim": True},
+                        insert_only=True,
+                    )
             for p in db.execute(
                 "select * from client_promises where source_feedback_id=%s and status='pending'",
                 (f["id"],),
