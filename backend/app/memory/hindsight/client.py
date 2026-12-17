@@ -68,8 +68,19 @@ class Hindsight:
             "tags_match": "all_strict",
         }
         if reflect:
-            out = self.call("/reflect", {**data, "include": {"facts": {}}})
-            return (out.get("based_on") or {}).get("memories", []), out.get("text")
+            out = self.call(
+                "/reflect",
+                {
+                    **data,
+                    "include": {"facts": {}},
+                    "fact_types": ["world", "experience"],
+                    "exclude_mental_models": True,
+                },
+            )
+            sources = out.get("based_on") or {}
+            # Only document-backed memories can be checked against the client ledger.
+            other = sources.get("mental_models") or sources.get("directives")
+            return sources.get("memories") or [], None if other else out.get("text")
         try:
             out = self.call("/memories/recall", {**data, "types": ["world", "experience"]})
         except httpx.HTTPStatusError as exc:

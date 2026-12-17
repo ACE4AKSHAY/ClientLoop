@@ -71,3 +71,24 @@ def test_disabled_policy_stops_shared_lookup(api, monkeypatch):
         base + "/recall", json={"project_id": ids["project_id"], "query": "orders", "shared": True}
     )
     assert r.status_code == 409
+
+
+def test_hindsight_requests_source_backed_reflections(monkeypatch):
+    monkeypatch.setattr(cfg, "hindsight_api_key", "unit")
+    provider = Hindsight("test")
+    sources = {"memories": [{"document_id": "source"}]}
+
+    def reflect(path, payload):
+        assert path == "/reflect"
+        assert payload["fact_types"] == ["world", "experience"]
+        assert payload["exclude_mental_models"]
+        assert payload["include"] == {"facts": {}}
+        assert payload["tags"] == ["project:test"] and payload["tags_match"] == "all_strict"
+        return {"based_on": sources, "text": "Advisory summary"}
+
+    monkeypatch.setattr(provider, "call", reflect)
+    assert provider.query("test", "tickets", True) == (sources["memories"], "Advisory summary")
+    for field in ("directives", "mental_models"):
+        sources[field] = [{"id": "untracked"}]
+        assert provider.query("test", "tickets", True) == (sources["memories"], None)
+        del sources[field]
