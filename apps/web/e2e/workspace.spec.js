@@ -98,3 +98,74 @@ test("a successful edit survives a failed refresh", async ({ page }) => {
   await page.getByText("Update availability").click();
   await expect(input).toHaveValue(String(next));
 });
+
+test("inspect a saved comparison and its source at mobile width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const off = {
+    developers: [],
+    ticket: {
+      title: "Order history",
+      body: "## Problem\n\n<em>Keep source text</em>",
+    },
+    issue: {},
+    recurrence: { kind: "new", score: 0, feedback_ids: [], resolution_ids: [] },
+    priority: { level: "medium", reason: "Initial report" },
+  };
+  const on = {
+    ...off,
+    recurrence: {
+      kind: "possible regression",
+      score: 0.9,
+      feedback_ids: ["first"],
+      resolution_ids: ["fix"],
+    },
+    priority: { level: "high", reason: "Earlier verified fix" },
+  };
+  await page.route("**/api/v1/agent-runs/fixture", (route) =>
+    route.fulfill({
+      json: {
+        id: "fixture",
+        completed_at: "2026-12-17T09:00:00Z",
+        execution_status: "complete",
+        memory_mode: true,
+        experiment: true,
+        events: [],
+        result: {
+          decisions: [on],
+          off: { decisions: [off], latency_ms: 12 },
+          ticket_ids: [],
+          provider: "local",
+          timeline_checked: true,
+          evidence: [
+            {
+              id: "fix",
+              category: "resolution",
+              feedback_id: "first",
+              metadata: { ticket_id: "previous", issue_number: 2 },
+              content: "Verified order query",
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto("/activity/fixture");
+  await page.getByLabel("Local demo password").fill(process.env.LOCAL_PASSWORD);
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect(page.getByText("Memory off", { exact: true })).toBeVisible();
+  await page.getByText("Draft preview").last().click();
+  await expect(
+    page.getByText("<em>Keep source text</em>", { exact: true }).last(),
+  ).toBeVisible();
+  await page.getByRole("link", { name: /1 matching report/ }).click();
+  await expect(page.getByText("Verified order query")).toBeInViewport();
+  await expect(page.getByRole("link", { name: /Issue #2/ })).toHaveAttribute(
+    "href",
+    "/tickets/previous",
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});

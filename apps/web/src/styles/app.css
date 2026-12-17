@@ -574,8 +574,84 @@ details[open] summary {
 .decision h3 {
   color: var(--accent);
 }
-.decision h2 {
-  font-size: 1.36rem;
+.run-decisions {
+  margin-block: 1.2rem 1rem;
+}
+.run-source {
+  border-left: 3px solid var(--accent);
+  padding-left: 1rem;
+  max-width: 90ch;
+}
+.run-source p {
+  margin-top: 0.2rem;
+  color: #36425a;
+  white-space: pre-line;
+  max-height: 9rem;
+  overflow: auto;
+}
+.run-meta {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-top: 0.7rem;
+}
+.result-title {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.result-title h2 {
+  font-size: 1.2rem;
+  flex: 1 1 24rem;
+}
+.result-title a,
+.evidence-link {
+  font-size: 0.92rem;
+  flex-wrap: wrap;
+}
+.evidence-link a:first-child::first-letter {
+  text-transform: uppercase;
+}
+.decision {
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem 1.25rem;
+}
+.decision dl {
+  gap: 0.5rem;
+  font-size: 0.96rem;
+}
+.decision p {
+  font-size: 0.93rem;
+}
+.decision details {
+  margin-bottom: 0;
+}
+.decision .fill {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+}
+.decision summary {
+  font-size: 0.92rem;
+}
+.issue-preview {
+  white-space: pre-wrap;
+  font-size: 0.94rem;
+}
+.issue-preview p {
+  margin-top: 0.52rem;
+}
+.issue-preview h4 {
+  margin: 1.2rem 0 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  font-size: 1.02rem;
+}
+.issue-preview > :first-child {
+  margin-top: 0;
+}
+#evidence {
+  scroll-margin-top: 1rem;
 }
 .results .decision:last-child {
   border-color: #a59ff1;
