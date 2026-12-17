@@ -1,4 +1,4 @@
-﻿.env
+.env
 .env.*
 !.env.example
 
@@ -24,3 +24,7 @@ coverage/
 
 .DS_Store
 Thumbs.db
+
+playwright-report/
+test-results/
+*.local
