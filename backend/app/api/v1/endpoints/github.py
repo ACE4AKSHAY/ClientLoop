@@ -8,7 +8,7 @@ from pydantic import Field
 
 from app.agents.extraction.service import minimize
 from app.core.config import cfg
-from app.integrations.github.client import GitHub, NotDispatched
+from app.integrations.github.client import GitHub, Rejected
 from app.repositories.db import audit, one, session
 from app.schemas.intake import Form, Repository
 from app.security.auth import admin, identity, work_scope
@@ -28,8 +28,18 @@ class Approval(Form):
     assignee: str | None = Field(default=None, max_length=39)
 
 
-def preview(t, repo):
-    content = json.dumps([str(t["id"]), t["title"], t["body"], repo])
+def preview(t, dest):
+    content = json.dumps(
+        [
+            str(t["id"]),
+            t["title"],
+            t["body"],
+            str(t["publication_id"]),
+            dest["id"],
+            dest["repository"],
+            dest["private"],
+        ]
+    )
     return sha256(content.encode()).hexdigest()
 
 
@@ -89,9 +99,17 @@ def tickets(state=work_scope):
 
 @router.get("/tickets/{tid}")
 def ticket(tid: UUID, state=work_scope):
-    db, _ = state
+    db, a = state
     t = one(db, TICKET + " where t.id=%s", tid)
-    t["preview"] = preview(t, t["repository"] or (connection(db) or {}).get("repository"))
+    t["preview"] = None
+    if a.role == "admin" and t["status"] in ("draft", "review") and connection(db):
+        try:
+            gh, _ = check_destination(db, a, t)
+            dest = gh.destination()
+            t["preview"] = preview(t, dest)
+            t["destination"] = dest
+        except HTTPException as exc:
+            t["preview_error"] = exc.detail
     t["assignments"] = db.execute(
         "select a.*,d.name,d.github_username from assignments a join developers d on d.id=a.developer_id where a.ticket_id=%s",
         (tid,),
@@ -132,6 +150,8 @@ def check_destination(db, a, t):
 def record(db, a, t, r):
     if not all(r.get(k) for k in ["id", "number", "html_url", "state"]) or "pull_request" in r:
         raise HTTPException(502, "No issue confirmation.")
+    if t["github_id"] and t["github_id"] != r["id"]:
+        raise HTTPException(409, "GitHub issue identity changed. Check the repository.")
     new = "closed" if r["state"] == "closed" else "open"
     if t["status"] in ("resolved", "verified", "confirmed"):
         new = t["status"]
@@ -149,7 +169,7 @@ def record(db, a, t, r):
         t["id"],
     )
     db.execute(
-        "insert into ticket_sync(organization_id,ticket_id,state) values (%s,%s,%s)",
+        "insert into ticket_sync(organization_id,ticket_id,state,created_at) values (%s,%s,%s,clock_timestamp())",
         (a.organization_id, t["id"], r["state"]),
     )
     audit(db, a, "synchronized", "ticket", t["id"])
@@ -171,9 +191,11 @@ def approve(tid: UUID, data: Approval, subject: UUID = Depends(identity)):
         if t["status"] == "review" and not data.reviewed:
             raise HTTPException(409, "Review uncertain extraction before approving.")
         gh, info = check_destination(db, a, t)
-        if data.preview != preview(t, t["repository"] or gh.repo):
+        author = gh.request("/user")["id"]
+        if data.preview != preview(t, gh.destination()):
             raise HTTPException(
-                409, "The draft or destination changed. Reload and review before publishing."
+                409,
+                "The draft, repository or visibility changed. Reload and review before publishing.",
             )
         assignee = None
         if data.assignee:
@@ -202,42 +224,101 @@ def approve(tid: UUID, data: Approval, subject: UUID = Depends(identity)):
                     409, "Choose an available mapped collaborator or publish unassigned."
                 )
             db.execute("update assignments set approved_by=%s where ticket_id=%s", (a.id, tid))
-        db.execute(
-            "update tickets set repository=%s,status='publishing',approved_by=%s,reviewed=true where id=%s",
-            (gh.repo, a.id, tid),
+        reserved = one(
+            db,
+            """update tickets set repository=%s,status='publishing',approved_by=%s,reviewed=true,
+               publication_id=gen_random_uuid(),publication_author=%s,publication_started_at=clock_timestamp(),
+               last_error=null where id=%s returning *""",
+            gh.repo,
+            a.id,
+            author,
+            tid,
         )
         audit(db, a, "approved", "ticket", tid)
     # Commit the reservation before the only permitted remote POST.
     try:
-        r = gh.create(t, assignee)
+        r = gh.create(reserved, assignee)
         with session(subject) as (db, a):
             current = one(db, "select * from tickets where id=%s for update", tid)
             if current["github_id"]:
                 return current
+            if (
+                current["status"] != "publishing"
+                or current["publication_id"] != reserved["publication_id"]
+            ):
+                raise HTTPException(409, "Submission changed. Check the current ticket.")
             return record(db, a, current, r)
-    except NotDispatched as e:
-        # Only a failed process launch can be retried without reconciliation.
+    except Rejected as e:
         with session(subject) as (db, a):
             current = one(db, "select * from tickets where id=%s for update", tid)
             if current["github_id"]:
                 return current
-            db.execute(
-                """update tickets set repository=%s,status=%s,approved_by=null,
-                   reviewed=false,last_error=%s where id=%s""",
-                (t["repository"], t["status"], e.detail, tid),
-            )
-            if assignee:
-                db.execute("update assignments set approved_by=null where ticket_id=%s", (tid,))
-            audit(db, a, "publication not started", "ticket", tid)
+            if (
+                current["publication_id"] == reserved["publication_id"]
+                and current["status"] == "publishing"
+            ):
+                release(db, a, tid, t["repository"], t["status"], e.detail)
         raise
     except HTTPException as e:
         with session(subject) as (db, a):
-            db.execute(
-                "update tickets set status='uncertain',last_error=%s where id=%s and github_id is null",
-                (e.detail, tid),
+            changed = db.execute(
+                """update tickets set status='uncertain',last_error=%s where id=%s and github_id is null
+                and publication_id=%s and status='publishing'""",
+                (e.detail, tid, reserved["publication_id"]),
             )
-            audit(db, a, "publish unconfirmed", "ticket", tid)
+            if changed.rowcount:
+                audit(db, a, "publish unconfirmed", "ticket", tid)
         raise
+
+
+def release(db, a, tid, repo, status, message):
+    db.execute(
+        """update tickets set repository=%s,status=%s,approved_by=null,
+               reviewed=false,last_error=%s where id=%s""",
+        (repo, status, message, tid),
+    )
+    db.execute("update assignments set approved_by=null where ticket_id=%s", (tid,))
+    audit(db, a, "publication released", "ticket", tid)
+
+
+class Recovery(Form):
+    publication_id: UUID
+    checked_repository: bool
+
+
+@router.post("/tickets/{tid}/recover")
+def recover(tid: UUID, data: Recovery, state=Depends(admin)):
+    db, a = state
+    t = one(
+        db,
+        """select *, publication_started_at < clock_timestamp()-interval '5 minutes' as cooled
+              from tickets where id=%s for update""",
+        tid,
+    )
+    if (
+        not data.checked_repository
+        or not t["cooled"]
+        or t["github_id"]
+        or not t["approved_by"]
+        or t["status"] not in ("publishing", "uncertain")
+        or t["publication_id"] != data.publication_id
+    ):
+        raise HTTPException(
+            409, "Check the current attempt in GitHub and wait five minutes before recovery."
+        )
+    gh, _ = check_destination(db, a, t)
+    if gh.find(t):
+        raise HTTPException(409, "Issue found. Use Sync GitHub instead.")
+    release(
+        db,
+        a,
+        tid,
+        t["repository"],
+        "review",
+        "No issue found after manual review. Check the draft again.",
+    )
+    audit(db, a, "confirmed no GitHub issue", "publication", data.publication_id)
+    return {"status": "review"}
 
 
 @router.post("/tickets/{tid}/sync")
@@ -250,8 +331,10 @@ def sync(tid: UUID, state=Depends(admin)):
     r = (
         gh.request("/issues/" + str(t["github_issue_number"]))
         if t["github_issue_number"]
-        else gh.find(tid)
+        else gh.find(t)
     )
+    if not r:
+        raise HTTPException(409, "No matching issue found. Check GitHub before manual recovery.")
     return record(db, a, t, r)
 
 

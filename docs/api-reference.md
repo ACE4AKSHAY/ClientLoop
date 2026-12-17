@@ -10,13 +10,15 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 | Feedback | GET or POST /feedback, GET /feedback/{id}, POST /feedback/{id}/process |
 | Execution | GET /agent-runs, GET /agent-runs/{id}, GET /agent-runs/{id}/events |
 | Memory | GET /clients/{id}/memory, PATCH /clients/{id}/memory/settings, POST /clients/{id}/memory/notes, POST /clients/{id}/memory/recall, POST /clients/{id}/memory/sync, DELETE /clients/{id}/memory/{document} |
-| Review | GET /tickets, GET or PATCH /tickets/{id}, POST /tickets/{id}/approve, /reject or /sync |
+| Review | GET /tickets, GET or PATCH /tickets/{id}, POST /tickets/{id}/approve, /reject, /sync or /recover |
 | Learning | POST /tickets/{id}/resolve, POST /resolutions/{id}/verify, POST /resolutions/{id}/confirm |
 | Commitments | GET or POST /promises, PATCH /promises/{id} |
 | GitHub | POST /integrations/github/connect, GET /integrations/github/status, DELETE /integrations/github |
 | Workspace | GET or PATCH /settings, GET /audit-logs |
 
 GET /workspace returns the signed-in member, workspace settings, clients, projects, developers, feedback, ticket summaries, promises and recent agent-runs. The dashboard uses one request and a single scoped connection. Open /tickets/{id} for the full issue, preview and model output. The individual endpoints remain available.
+
+For an unconfirmed publication, use Sync first. Only an admin who has checked GitHub may call POST /tickets/{id}/recover with the current publication_id and checked_repository set to true. It can return the ticket to review after five minutes and a new search. It never publishes. See [publication recovery](github-integration.md).
 
 ## Example intake and polling
 

@@ -36,7 +36,7 @@ export function Tickets() {
 }
 export function Ticket() {
   const { id } = useParams(),
-    { me, act, api, busy, developers } = useWorkspace();
+    { me, act, api, busy, developers, refresh } = useWorkspace();
   const base = "tickets/" + id;
   const { item: t, error } = useRecord(base);
   const { item: gh } = useRecord("integrations/github/status");
@@ -85,6 +85,33 @@ export function Ticket() {
                 Sync GitHub
               </button>
             )}
+            {admin &&
+              t.publication_id &&
+              ["uncertain", "publishing"].includes(t.status) && (
+                <details>
+                  <summary>Recover an interrupted publication</summary>
+                  <p>
+                    Try Sync GitHub first. After five minutes, inspect open and
+                    closed issues in {t.repository}. A duplicate can result if
+                    the issue exists.
+                  </p>
+                  <Form
+                    key={t.publication_id}
+                    label="Return to review"
+                    submit={(d) =>
+                      api(base + "/recover", {
+                        publication_id: t.publication_id,
+                        checked_repository: !!d.checked,
+                      })
+                    }
+                  >
+                    <label className="check">
+                      <input type="checkbox" name="checked" required />I checked
+                      GitHub and confirmed no issue was created.
+                    </label>
+                  </Form>
+                </details>
+              )}
             {draft && admin && (
               <>
                 <details>
@@ -103,22 +130,31 @@ export function Ticket() {
                     />
                   </Form>
                 </details>
-                {gh?.connection && target === gh.connection.repository ? (
+                {t.preview_error && <p role="alert">{t.preview_error}</p>}
+                {t.preview &&
+                gh?.connection &&
+                target.toLowerCase() ===
+                  gh.connection.repository.toLowerCase() ? (
                   <Form
                     key={t.preview}
                     label="Approve and publish"
-                    submit={(d) =>
-                      api(base + "/approve", {
-                        approved: true,
-                        preview: t.preview,
-                        reviewed: true,
-                        assignee: d.assignee || null,
-                      })
-                    }
+                    submit={async (d) => {
+                      try {
+                        await api(base + "/approve", {
+                          approved: true,
+                          preview: t.preview,
+                          reviewed: true,
+                          assignee: d.assignee || null,
+                        });
+                      } catch (error) {
+                        await refresh();
+                        throw error;
+                      }
+                    }}
                   >
                     <p>
-                      {gh.connection.private ? "Private" : "Public"} issue on{" "}
-                      <strong>{target}</strong>
+                      {t.destination.private ? "Private" : "Public"} issue on{" "}
+                      <strong>{t.destination.repository}</strong>
                     </p>
                     <Field label="GitHub assignee">
                       <select name="assignee" defaultValue="">
