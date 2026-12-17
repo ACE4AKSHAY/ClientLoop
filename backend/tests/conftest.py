@@ -46,6 +46,7 @@ def api(seed):
 @pytest.fixture(autouse=True)
 def providers(monkeypatch):
     monkeypatch.setattr(cfg, "memory_provider", "local")
+    monkeypatch.setattr(cfg, "local_github_id", "")
     monkeypatch.setattr(cfg, "groq_api_key", "")
     monkeypatch.setattr(cfg, "github_use_cli", False)
     monkeypatch.setattr(cfg, "github_token", "")

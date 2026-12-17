@@ -697,6 +697,17 @@ details[open] summary {
   border-radius: 1rem;
   box-shadow: 0 12px 60px #35277516;
 }
+.github-login {
+  width: 100%;
+}
+.github-login + form {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+}
+.signin [role="alert"] {
+  margin-bottom: 0.8rem;
+}
 .signin h1 {
   margin: 1.65rem 0 1.15rem;
   font-size: 1.8rem;

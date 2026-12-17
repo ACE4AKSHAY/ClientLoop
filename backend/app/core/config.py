@@ -11,6 +11,7 @@ class Config(BaseSettings):
     app_mode: Literal["local", "supabase"] = "supabase"
     database_url: str
     local_password: str = ""
+    local_github_id: str = ""
     allowed_origin: str = "http://127.0.0.1:5173"
     supabase_url: str = ""
     supabase_publishable_key: str = ""
@@ -27,10 +28,12 @@ class Config(BaseSettings):
 
 
 cfg = Config()
-if cfg.app_mode == "supabase":
-    if not cfg.supabase_url.startswith("https://") or not cfg.supabase_publishable_key.startswith(
-        "sb_publishable_"
-    ):
-        raise RuntimeError("Configure the Supabase URL and publishable key.")
-    if cfg.memory_provider != "hindsight":
-        raise RuntimeError("Hosted mode requires Hindsight.")
+if (cfg.app_mode == "supabase" or cfg.local_github_id) and (
+    not cfg.supabase_url.startswith("https://")
+    or not cfg.supabase_publishable_key.startswith("sb_publishable_")
+):
+    raise RuntimeError("Configure the Supabase URL and publishable key.")
+if cfg.app_mode == "supabase" and cfg.memory_provider != "hindsight":
+    raise RuntimeError("Hosted mode requires Hindsight.")
+if cfg.local_github_id and not cfg.local_github_id.isdecimal():
+    raise RuntimeError("LOCAL_GITHUB_ID must be a numeric account ID.")

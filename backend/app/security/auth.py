@@ -48,10 +48,9 @@ def identity(creds: HTTPAuthorizationCredentials = Depends(bearer)) -> UUID:
     if not creds:
         raise HTTPException(401, "Please sign in.")
     token = creds.credentials
-    if cfg.app_mode == "local":
-        if _sessions.get(token, 0) > time.time():
-            return LOCAL_SUBJECT
-    else:
+    if cfg.app_mode == "local" and _sessions.get(token, 0) > time.time():
+        return LOCAL_SUBJECT
+    if cfg.app_mode == "supabase" or cfg.local_github_id:
         try:
             r = httpx.get(
                 cfg.supabase_url.rstrip("/") + "/auth/v1/user",
@@ -64,10 +63,21 @@ def identity(creds: HTTPAuthorizationCredentials = Depends(bearer)) -> UUID:
             if r.is_success:
                 data = r.json()
                 if not data.get("is_anonymous"):
-                    return UUID(data["id"])
+                    subject = UUID(data["id"])
+                    if cfg.app_mode == "supabase":
+                        return subject
+                    # Only server-maintained GitHub identities can unlock the local demo.
+                    for account in data.get("identities") or []:
+                        provider_id = account.get("provider_id") or account.get("id")
+                        if (
+                            account.get("provider") == "github"
+                            and str(provider_id) == cfg.local_github_id
+                        ):
+                            return LOCAL_SUBJECT
+                    raise HTTPException(403, "This GitHub account is not linked to the local demo.")
             if r.status_code >= 500:
                 raise HTTPException(503, "Sign-in service unavailable.")
-        except (httpx.HTTPError, ValueError, KeyError):
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
             raise HTTPException(503, "Could not validate sign-in.")
     raise HTTPException(401, "Sign in again.")
 

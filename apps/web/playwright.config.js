@@ -23,6 +23,7 @@ export default defineConfig({
         MEMORY_PROVIDER: "local",
         GITHUB_USE_CLI: "false",
         GITHUB_TOKEN: "",
+        LOCAL_GITHUB_ID: "",
         APP_MODE: "local",
       },
     },

@@ -163,3 +163,38 @@ def test_invalid_project_and_member_denied(api, seed):
         )
     finally:
         app.dependency_overrides.pop(identity)
+
+
+def test_local_github_sign_in_only_accepts_verified_provider_id(api, monkeypatch):
+    from app.security.auth import LOCAL_SUBJECT
+
+    monkeypatch.setattr(cfg, "supabase_url", "https://example.test")
+    monkeypatch.setattr(cfg, "supabase_publishable_key", "sb_publishable_test")
+    assert api.get("/api/v1/config").json() == {"mode": "local", "url": None, "key": None}
+    monkeypatch.setattr(cfg, "local_github_id", "123")
+    config = api.get("/api/v1/config").json()
+    assert config == {"mode": "local", "url": cfg.supabase_url, "key": cfg.supabase_publishable_key}
+    creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials="session")
+    subject = uuid4()
+    data = {"id": str(subject), "user_metadata": {"provider_id": "123", "role": "admin"}}
+    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: httpx.Response(200, json=data))
+    for identities in (
+        [],
+        [{"provider": "email", "id": "123"}],
+        [{"provider": "github", "id": "456"}],
+    ):
+        data["identities"] = identities
+        with pytest.raises(HTTPException) as err:
+            identity(creds)
+        assert err.value.status_code == 403
+    for key in ("id", "provider_id"):
+        data["identities"] = [{"provider": "github", key: "123"}]
+        assert identity(creds) == LOCAL_SUBJECT
+    data["is_anonymous"] = True
+    with pytest.raises(HTTPException) as err:
+        identity(creds)
+    assert err.value.status_code == 401
+    data["is_anonymous"] = False
+    monkeypatch.setattr(cfg, "app_mode", "supabase")
+    assert identity(creds) == subject
+    assert api.post("/api/v1/login", json={"password": cfg.local_password}).status_code == 404
