@@ -271,11 +271,129 @@ test("GitHub PKCE returns to the requested comparison and retains local access",
     "s256",
   );
   expect(url.searchParams.get("redirect_to")).toBe("http://127.0.0.1:5174/");
+  await page.route(
+    "**/api/v1/workspace",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Temporarily unavailable" },
+      }),
+    { times: 1 },
+  );
   await page.goto("/?code=test-code");
   await expect(page).toHaveURL("http://127.0.0.1:5174/activity/fixture");
+  await expect(page.getByRole("alert")).toHaveText("Temporarily unavailable");
+  await page.reload();
   await expect(
     page.getByRole("heading", { name: "Memory comparison" }),
   ).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+});
+
+test("review shows the saved draft, internal audience and original approval error", async ({
+  page,
+}) => {
+  const repo = {
+    repository: "team/test",
+    visibility: "internal",
+    collaborators: [],
+  };
+  const draft = {
+    id: "sample",
+    status: "draft",
+    title: "Slow orders",
+    body: "Investigate",
+    priority: "medium",
+    feedback_id: "report",
+    assignments: [],
+    resolutions: [],
+    preview: null,
+    preview_error: "Unavailable",
+  };
+  await page.route("**/api/v1/integrations/github/status", (route) =>
+    route.fulfill({ json: { connection: repo } }),
+  );
+  await page.route("**/api/v1/tickets/sample", (route) => {
+    if (route.request().method() === "PATCH") draft.body = "Contact [email]";
+    return route.fulfill({ json: draft });
+  });
+  await page.route("**/api/v1/tickets/sample/approve", (route) =>
+    route.fulfill({ status: 502, json: { detail: "GitHub did not confirm." } }),
+  );
+  await page.goto("/tickets/sample");
+  await page.getByLabel("Local demo password").fill(process.env.LOCAL_PASSWORD);
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await page.getByText("Edit draft", { exact: true }).click();
+  const body = page.getByLabel("Body");
+  await body.fill("Contact demo@example.test");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(body).toHaveValue("Contact [email]");
+  Object.assign(draft, {
+    preview: "digest",
+    preview_error: null,
+    destination: repo,
+  });
+  await page.reload();
+  await expect(page.getByText(/Internal issue on/)).toBeVisible();
+  await page.route("**/api/v1/workspace", (route) =>
+    route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
+  );
+  await page.getByRole("checkbox", { name: /reviewed the content/ }).check();
+  const approve = page.getByRole("button", { name: "Approve and publish" });
+  await approve.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "GitHub did not confirm. Workspace refresh failed.",
+  );
+  await expect(approve).toBeDisabled();
+});
+
+test("a slower completed run cannot replace newer workspace lists", async ({
+  page,
+}) => {
+  const run = {
+    id: "b",
+    client: "Cedar",
+    execution_status: "complete",
+    events: [],
+    completed_at: "2026-12-17T09:00:00Z",
+  };
+  const workspace = (client) => ({
+    me: { name: "Test" },
+    feedback: [],
+    tickets: [],
+    "agent-runs": [{ ...run, client }],
+  });
+  let reads = 0,
+    delayed;
+  await page.route("**/api/v1/workspace", (route) => {
+    reads++;
+    if (reads === 2) {
+      delayed = route;
+      return;
+    }
+    return route.fulfill({ json: workspace(reads === 1 ? "Cedar" : "Latest") });
+  });
+  await page.route("**/api/v1/agent-runs/*", (route) =>
+    route.fulfill({
+      json: { ...run, id: route.request().url().split("/").at(-1) },
+    }),
+  );
+  await page.goto("/activity/a");
+  await page.getByLabel("Local demo password").fill(process.env.LOCAL_PASSWORD);
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.poll(() => !!delayed).toBe(true);
+  const activity = page.locator("nav").getByText("Agent activity");
+  await activity.click();
+  await page.getByText(/Analyzed feedback from Cedar/).click();
+  await expect.poll(() => reads).toBe(3);
+  await activity.click();
+  const latest = page.getByText(/Analyzed feedback from Latest/);
+  await expect(latest).toBeVisible();
+  const response = page.waitForResponse("**/api/v1/workspace");
+  await delayed.fulfill({ json: workspace("Stale") });
+  await (await response).finished();
+  await page.locator("nav").getByText("Tickets").click();
+  await activity.click();
+  await expect(latest).toBeVisible();
 });

@@ -37,7 +37,7 @@ def preview(t, dest):
             str(t["publication_id"]),
             dest["id"],
             dest["repository"],
-            dest["private"],
+            dest["visibility"],
         ]
     )
     return sha256(content.encode()).hexdigest()
@@ -191,7 +191,9 @@ def approve(tid: UUID, data: Approval, subject: UUID = Depends(identity)):
         if t["status"] == "review" and not data.reviewed:
             raise HTTPException(409, "Review uncertain extraction before approving.")
         gh, info = check_destination(db, a, t)
-        author = gh.request("/user")["id"]
+        author = gh.request("/user").get("id")
+        if not author:
+            raise HTTPException(503, "Cannot confirm the publishing account. Review again later.")
         if data.preview != preview(t, gh.destination()):
             raise HTTPException(
                 409,
@@ -237,8 +239,9 @@ def approve(tid: UUID, data: Approval, subject: UUID = Depends(identity)):
         audit(db, a, "approved", "ticket", tid)
     # Commit the reservation before the only permitted remote POST.
     try:
-        r = gh.create(reserved, assignee)
         with session(subject) as (db, a):
+            if a.role != "admin":
+                raise Rejected(403, "Admin approval is no longer valid.")
             current = one(db, "select * from tickets where id=%s for update", tid)
             if current["github_id"]:
                 return current
@@ -247,6 +250,14 @@ def approve(tid: UUID, data: Approval, subject: UUID = Depends(identity)):
                 or current["publication_id"] != reserved["publication_id"]
             ):
                 raise HTTPException(409, "Submission changed. Check the current ticket.")
+            # Recovery takes this same row lock. Keep it from the final check through dispatch.
+            try:
+                gh, _ = check_destination(db, a, current)
+                if preview(t, gh.destination()) != data.preview:
+                    raise HTTPException(409, "GitHub visibility changed. Review the draft again.")
+            except HTTPException as exc:
+                raise Rejected(exc.status_code, exc.detail) from exc
+            r = gh.create(current, assignee)
             return record(db, a, current, r)
     except Rejected as e:
         with session(subject) as (db, a):
