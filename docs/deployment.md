@@ -32,6 +32,14 @@ Use the repository's render.yaml blueprint or configure the service manually. Co
 
 Use apps/web as root, Vite, npm ci, npm run build and dist. Set VITE_API_URL to the Render HTTPS origin without a trailing slash. The checked-in rewrite supports deep links. See [Vercel Vite guidance](https://vercel.com/docs/frameworks/frontend/vite). Update Supabase redirects and backend CORS.
 
+## Release handoff
+
+- Build the tested commit from the team's chosen branch. Confirm both workflows, the Docker Compose smoke check and the release diff.
+- Rotate demo provider keys before release. Use a separate private workspace and an issue credential restricted to the approved repository. Verify the organization mapping.
+- Confirm the frontend knows only VITE_API_URL. Check the exact allowed origin, OAuth callback, frontend return URL, membership UUID and database role against the destination environment.
+- Keep one API process. Confirm the trusted proxy hop configuration and which address is rate limited using two independent clients. Check backup and restore procedures with the database operator.
+- Rehearse a synthetic report, memory off and on, a reviewed draft and sign-out. Publish only in an authorized sandbox. Validate that another signed-in user without membership sees no workspace records.
+
 ## Verification and rollback
 
 Check /health and /api/v1/config, sign in, verify membership, navigate to a nested route, test memory, then sign out. Do not expose local mode publicly. Keep the previous deploy available. Roll back application code separately from database changes and preserve the audit trail. This document is setup guidance, not a claim of a live public deployment.
