@@ -50,6 +50,14 @@ def stage(db, f, kind, source, content, meta, when=None):
     )
 
 
+def stage_promise(db, feedback, promise, metadata, when=None):
+    text = promise["description"]
+    deadline = promise["deadline"]
+    if deadline and deadline.isoformat() not in text:
+        text += " · Due " + deadline.isoformat()
+    return stage(db, feedback, "promise", promise["id"], text, metadata, when)
+
+
 def sync(db, cid):
     config = settings(db, cid)
     if not config["enabled"]:
@@ -125,8 +133,12 @@ def search(db, base, args, bank, project, query, reflect):
     refs = []
     for fact in facts:
         try:
-            ref = UUID(str(fact.get("document_id")))
+            ref = UUID(str(fact.get("document_id"))) if isinstance(fact, dict) else None
         except ValueError:
+            ref = None
+        if ref is None:
+            # Keep usable source links but never show a synthesis with missing provenance.
+            answer = None
             continue
         if ref not in refs:
             refs.append(ref)

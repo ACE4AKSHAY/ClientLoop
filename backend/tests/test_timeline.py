@@ -79,3 +79,39 @@ def test_reopened_and_unrelated_symptoms():
         ]
         == "new"
     )
+
+
+def test_manual_promise_starts_at_review_and_respects_its_deadline(api, monkeypatch):
+    ids = records(api)
+    monkeypatch.setattr(triage, "extract", lambda _: ([issue], 20))
+
+    def report(text):
+        return api.post(
+            "/api/v1/feedback", json={**ids, "confirmed": True, "original_content": text}
+        ).json()["id"]
+
+    def compare(fid):
+        job = api.post(f"/api/v1/feedback/{fid}/process", json={"compare": True}).json()
+        data = api.get("/api/v1/agent-runs/" + job["id"]).json()["result"]
+        return [m["content"] for m in data["evidence"] if m["category"] == "promise"]
+
+    source = report("Dashboard slow")
+    before = report("Dashboard orders load slowly")
+    commitment = api.post(
+        "/api/v1/promises",
+        json={
+            "feedback_id": source,
+            "description": "Send the dashboard report",
+            "deadline": "2027-01-07",
+        },
+    ).json()
+    api.post("/api/v1/clients/" + ids["client_id"] + "/memory/sync").raise_for_status()
+    assert compare(before) == []
+    compare(source)
+    after = report("Dashboard still slow")
+    available = compare(after)
+    assert len(available) == 1 and "2027-01-07" in available[0]
+    api.patch(
+        "/api/v1/promises/" + commitment["id"], json={"status": "completed"}
+    ).raise_for_status()
+    assert compare(after) == []

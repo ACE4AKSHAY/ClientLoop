@@ -4,7 +4,7 @@ from hashlib import sha256
 from psycopg.types.json import Jsonb
 
 from app.agents.recurrence.score import fingerprint
-from app.memory.service import stage, sync
+from app.memory.service import stage, stage_promise, sync
 from app.repositories.db import audit, one, session
 from app.workflows.state.model import RunState
 
@@ -129,6 +129,6 @@ def retain(state: RunState):
                 "select * from client_promises where source_feedback_id=%s and status='pending'",
                 (f["id"],),
             ).fetchall():
-                stage(db, f, "promise", p["id"], p["description"], meta)
+                stage_promise(db, f, p, meta)
     with session(state["subject"]) as (db, _):
         return {"retention": sync(db, f["client_id"])}

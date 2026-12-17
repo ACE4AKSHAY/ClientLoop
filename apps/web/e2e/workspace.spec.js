@@ -55,7 +55,7 @@ test("register, submit and inspect client history", async ({ page }) => {
     .getByRole("combobox", { name: "Source", exact: true })
     .selectOption("synthetic");
   const original =
-    "The dashboard loads slowly during checkout. Order totals take 12 seconds to appear.";
+    "The dashboard loads slowly during checkout. Order totals take 12 seconds to appear. We require totals within two seconds.";
   await page.getByLabel("Original feedback").fill(original);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Save feedback" }).click();
@@ -69,12 +69,35 @@ test("register, submit and inspect client history", async ({ page }) => {
     await expect(page.getByText("Issue preview")).toBeVisible();
     await page.getByRole("link", { name: "Source", exact: true }).click();
   }
+  const quote = "We require totals within two seconds.";
+  await page.getByText("Save a client note from this report").click();
+  await page.getByLabel("Category").selectOption("requirement");
+  await page.getByLabel("Exact quote from the message").fill(quote);
+  await page.getByLabel("I checked the quote").check();
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByLabel("Exact quote from the message")).toHaveValue("");
   await page.getByText("Client profile").click();
   await expect(
     page.getByText("The dashboard loads slowly during checkout", {
       exact: true,
     }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Memory on", exact: true }).click();
+  await page.getByRole("button", { name: "Sync pending" }).click();
+  await expect(page.getByText(/saved · 0 failed/)).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Project" })
+    .selectOption({ label: "Dashboard " + uid });
+  const query = page.getByLabel("Question");
+  await query.fill("totals within two seconds");
+  await page.getByRole("button", { name: "Retrieve evidence" }).click();
+  await expect(
+    page.getByRole("link", { name: quote, exact: true }),
+  ).toBeVisible();
+  await query.fill("delivery");
+  await expect(
+    page.getByRole("heading", { name: "Retrieved evidence" }),
+  ).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Open navigation").click();
   await page.getByText("Feedback inbox", { exact: true }).click();
