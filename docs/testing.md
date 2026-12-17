@@ -24,7 +24,11 @@ Playwright starts a temporary API on 8100 and previews the production build on 5
 
 The Backend workflow also runs a Docker Compose smoke test on a fresh GitHub runner. It generates disposable settings, builds the image, migrates a new volume, seeds it and checks API health. Running the tests never requires access to a teammate's database or provider credentials.
 
-## Recorded checks
+## Current test set
+
+Run the commands above on a disposable database. The release rehearsal passed 28 backend tests, three Vitest tests and four Chrome scenarios. Browser coverage includes a failed refresh after a successful edit, a mobile comparison with source navigation and a simulated OAuth redirect. Use a real GitHub account separately to verify consent and membership. The authorization tests use simulated identity responses. CI also runs the decision fixtures and a Docker Compose health check.
+
+## Initial baseline
 
 * Local and hosted migrations created 18 application tables. The local migration and seed ran twice. The restricted hosted role connected through the Supabase session pooler. OAuth sign-in is a separate check.
 * 17 Python tests covered membership, RLS, client/project validation, source integrity, strict extraction, decisions, retention retries, duplicate publication and reuse. Supabase session validation and GitHub recovery use test transports.

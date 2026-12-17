@@ -9,7 +9,7 @@ ClientLoop turns a client report into a reviewable engineering ticket. It recall
 3. Inspect the two decisions, expand the draft previews and follow the evidence back to its source. The demo includes two earlier dashboard complaints and Rahul’s verified index fix.
 4. Choose **Create or view draft** or open the existing ticket. Inspect the issue, suggested owner and visibility before approving. Use only a team-approved sandbox for synthetic examples.
 
-A recorded synthetic run retrieved zero documents with memory off and five with memory on. The latter contained two related complaints and one verified fix. The priority changed from medium to high. The same developer was recommended in both decisions. See [testing and evaluation](docs/testing.md) for limitations.
+On a fresh seed the fifth message can retrieve two earlier reports and one verified fix. In a separate live rehearsal, a new message after [issue #2](https://github.com/ACE4AKSHAY/ClientLoop/issues/2) retrieved three earlier complaints and both verified fixes. Priority changed from medium to high. Rahul ranked first on both sides. See [testing and evaluation](docs/testing.md) for the measured results and timeline rules.
 
 ## Set up a fresh local workspace
 
@@ -30,6 +30,7 @@ On macOS or Linux, create the environment with python3.12 and activate it with `
 | GROQ_API_KEY | Required to extract issues. Default model is openai/gpt-oss-120b. |
 | HINDSIGHT_URL, HINDSIGHT_API_KEY | Cloud endpoint https://api.hindsight.ai and a project key. Set MEMORY_PROVIDER=hindsight for real memory. |
 | LOCAL_PASSWORD | Generated sign-in password. Use it only on this machine. |
+| LOCAL_GITHUB_ID | Optional numeric GitHub account ID. Pair with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY for [local OAuth](docs/security.md). |
 | GITHUB_REPOSITORY | Optional sandbox in owner/repo format. |
 | GITHUB_ORGANIZATION_ID | For the local seed only, use 10000000-0000-4000-8000-000000000002. |
 | GITHUB_USE_CLI | Set true for a local, signed-in gh CLI. Alternatively set GITHUB_TOKEN for the server. |

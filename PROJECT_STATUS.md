@@ -2,9 +2,9 @@
 
 ## Current handoff
 
-The local demo uses password sign-in, PostgreSQL, Groq, Hindsight and a single GitHub sandbox. The live cloud database is provisioned separately. Hosted OAuth is deferred. The hosted API and web app have configuration files and no public deployment. Use [the walkthrough](docs/user-guide.md) with synthetic inputs and [the test report](docs/testing.md) to reproduce the comparison. Before hosting, enable a sign-in provider, provision membership, deploy the API and web app, and test the full sign-in and sign-out cycle.
+The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode requires explicit workspace membership. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
 
-The team still needs to choose licensing terms. A real GitHub assignee, automatic cleanup of expired provider data, production-scale jobs and broad accuracy studies remain outside the verified demo. For a file-by-file change list use `git diff --name-status 1e60b91...HEAD`. Use `git log --first-parent --oneline` to inspect the branch merges.
+The local acceptance run covers two real GitHub issues, one real assignment and later use of both verified synthetic fixes. The team still needs to choose licensing terms. Provider cleanup is manual. Production-scale jobs and broad accuracy studies remain outside the verified demo. For a file-by-file change list use `git diff --name-status 1e60b91...HEAD`. Use `git log --first-parent --oneline` to inspect the branch merges.
 
 ## Phase history
 
@@ -35,3 +35,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * Workspace • Added the latest comparison link, date warning on older analyses, direct fix-to-ticket links and plain-text issue previews with section headings. Stopped refetching all nine lists when a saved run opens. Verified desktop and 390 px mobile views, issue #2 navigation, the production build, three Vitest and three Chrome checks.
 
 * GitHub login • Optional local GitHub sign-in and tab-scoped PKCE with a separate hosted membership path. Added tests for wrong account, profile data, anonymous sessions, hosted password denial and login redirect. Local checks passed with 28 pytest, three Vitest, four Chrome scenarios including live Groq and the production build. Provider registration and interactive consent are environment-specific.
+
+* Release handoff • Updated setup, demo rehearsal, credential boundaries, test report and hosting checklist. The deliverable is source and local verification only. The hosting operator owns public deployment, final HTTPS redirects, membership provisioning and proxy validation.

@@ -8,6 +8,14 @@
 4. Inspect the recurrence, priority and owner. Expand a draft. A possible regression still needs investigation.
 5. Choose Create or view draft for a fresh analysis, or use View ticket to reopen an existing ticket without spending more model tokens. Review the issue and repository visibility. Stop here in a rehearsal unless the sandbox owner approves publication.
 
+## Demonstrate a verified follow-up
+
+On a workspace with a published and technically verified ticket, submit a new synthetic message about the same symptom. Use a time after verification. For the Cedar rehearsal, describe paid order totals taking twelve seconds to appear. In the inbox choose Compare memory and start the comparison. On Overview, Latest comparison reopens that saved result without another provider call. Use the matching reports link to see source evidence. The ticket number next to a verified fix leads to its resolution and actual GitHub destination.
+
+Open Memory explorer and ask “Who fixed slow order totals and how?” without naming the developer. Source records shows the local delivery ledger. Retrieve evidence runs an actual lookup with the selected provider. A reflection is optional generated text. Only the source records returned by recall inform automated triage.
+
+Technical verification and client confirmation are independent. Keep the public issue open until the team decides to close it. A real GitHub assignee can differ from the recommendation in a synthetic workspace.
+
 ## New cases
 
 Register a client, project and verified contacts in Clients. A repository has the form owner/repo. Register the developer's real GitHub username only with their agreement. Set skills, availability and external tasks. Approved open assignments are additional workload.
