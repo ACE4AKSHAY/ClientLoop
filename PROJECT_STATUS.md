@@ -61,3 +61,5 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * `fix/legacy-memory-deletion` • Migration 20261217123500 protects pending and local records that early workers may already have sent to Hindsight. A disposable PostgreSQL upgrade preserved five pending and two local records. Rerunning the migrator left a new local record unflagged. Ruff, 44 backend tests and 11 rule cases passed. The deletion tests used a simulated provider. No live migration or deployment.
 
 * `fix/scoped-memory-delivery` • Analysis and comparison deliver only eligible documents for their feedback. Verification delivers its own fix. Reviewed notes wait for admin Sync. Ruff, 47 backend tests, 11 rule cases, three Vitest tests, the web build and six Chrome scenarios passed locally. Provider calls were simulated. No deployment.
+
+* PR #2 rollback follow-up • Documented how to keep staged notes private during an API rollback. On the upgraded disposable database, API `7eb32ff` failed four of the six [rollback checks](docs/testing.md#api-rollback-checks). The scoped API passed all six. No live services changed.

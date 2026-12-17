@@ -39,6 +39,16 @@ A separate local FastAPI TestClient rehearsal used hosted mode with the existing
 
 In a live Hindsight follow-up, “Who fixed slow order totals and how?” returned eight current ledger records including two verified resolutions. Filtering reflection to world and experience facts produced an advisory answer backed by five facts from two documents. The provider may return different results on later calls. A separate contract test checks that untracked sources suppress the answer.
 
+## API rollback checks
+
+Use a disposable database with all current migrations. Keep this release's tests and migration files while testing the candidate's backend/app. From backend, run the following command.
+
+~~~powershell
+python -m pytest -q -k "member_run or verify_before_reuse or verbatim_categories_and_review or legacy_delete_before_resync"
+~~~
+
+Require all six cases to pass. A rehearsal with the previous API (`7eb32ff`) failed four delivery cases even with the upgraded database. The scoped API passed all six. The two deletion cases also passed with the previous API, so testing deletion alone would have missed the rollback risk.
+
 ## Review regression checks
 
 A disposable database covers stale visibility, rejected and uncertain posts, author and body matching, delayed resolution transactions, reopened issue chronology, manual promises made while memory is disabled, reviewed quotes, deletion after switching providers and policy locking. An interrupted delivery test rolls back the send transaction after simulated provider acceptance and confirms deletion still reaches the provider. Separate checks disable memory before delivery and resume an interrupted worker. Browser tests check a completed run refreshes the workspace once, delayed responses cannot replace newer lists, and failed approvals preserve the original error even when the refresh fails. A simulated GitHub callback followed by a failed first read preserves the comparison URL on reload. The GitHub failure simulations publish nothing.

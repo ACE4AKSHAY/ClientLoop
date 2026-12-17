@@ -42,4 +42,8 @@ Use apps/web as root, Vite, npm ci, npm run build and dist. Set VITE_API_URL to 
 
 ## Verification and rollback
 
-Check /health and /api/v1/config, sign in, verify membership, navigate to a nested route, test memory, then sign out. Do not expose local mode publicly. Keep the previous deploy available. Roll back application code separately from database changes and preserve the audit trail. This document is setup guidance, not a claim of a live public deployment.
+Check /health and /api/v1/config, sign in, verify membership, navigate to a nested route, test memory, then sign out. Do not expose local mode publicly.
+
+For a frontend rollback, keep the current API if compatible. For an API rollback, stop traffic and workers first. Preserve the upgraded ledger, migration history and audit records. An earlier API can send staged notes during analysis, comparison or verification without an admin choosing **Sync pending**. The deletion flag cannot prevent that transfer.
+
+Only start a replacement API that enforces the [delivery rules](memory-architecture.md#sync-and-deletion) and passes the [rollback checks](testing.md#api-rollback-checks). If no compatible build is available, keep the API offline until the fix is backported or a corrected build is ready. Never run old and new workers together.
