@@ -111,7 +111,10 @@ def analyze(issue, content, docs, weights=Weights(), *, reported_at=None):
         kind = "recurring unresolved" if unresolved else "recurring"
     if fixes and reported_at is not None and score >= 0.5:
         kind = "possible regression"
-    if any(d["metadata"].get("reopened") for d, *_ in matches):
+    if reported_at is not None and any(
+        (observed := d["metadata"].get("reopened_at")) and observed < reported_at
+        for d, *_ in matches
+    ):
         kind = "reopened"
     if duplicate:
         kind = "duplicate"

@@ -42,7 +42,8 @@ def resolve(tid: UUID, data: Resolution, state=work_scope):
     r = one(
         db,
         """insert into resolutions(organization_id,ticket_id,developer_id,root_cause,technical_explanation,resolution_description,
-      changed_components,testing_evidence,recurrence_info) values (%s,%s,%s,%s,%s,%s,%s,%s,%s) returning *""",
+      changed_components,testing_evidence,recurrence_info,resolved_at)
+      values (%s,%s,%s,%s,%s,%s,%s,%s,%s,clock_timestamp()) returning *""",
         a.organization_id,
         tid,
         data.developer_id,
@@ -88,7 +89,7 @@ def verify(rid: UUID, data: Verification, state=Depends(admin)):
     db, a = state
     r = one(
         db,
-        """update resolutions set verified=true,verified_at=now(),verified_by=%s,verification_source=%s
+        """update resolutions set verified=true,verified_at=clock_timestamp(),verified_by=%s,verification_source=%s
         where id=%s and not verified returning *""",
         a.id,
         data.verification_source,
@@ -169,8 +170,8 @@ def promise(data: Commitment, state=work_scope):
         one(db, "select id from tickets where id=%s and feedback_id=%s", data.ticket_id, f["id"])
     p = one(
         db,
-        """insert into client_promises(organization_id,client_id,project_id,description,deadline,source_feedback_id,ticket_id,responsible_user_id)
-        values (%s,%s,%s,%s,%s,%s,%s,%s) returning *""",
+        """insert into client_promises(organization_id,client_id,project_id,description,deadline,source_feedback_id,ticket_id,responsible_user_id,entered_at)
+        values (%s,%s,%s,%s,%s,%s,%s,%s,clock_timestamp()) returning *""",
         a.organization_id,
         f["client_id"],
         f["project_id"],
@@ -180,7 +181,7 @@ def promise(data: Commitment, state=work_scope):
         data.ticket_id,
         a.id if data.take_ownership else None,
     )
-    stage_promise(db, f, p, {}, when=one(db, "select clock_timestamp() as ts")["ts"])
+    stage_promise(db, f, p, {})
     audit(db, a, "created", "promise", p["id"])
     return p
 

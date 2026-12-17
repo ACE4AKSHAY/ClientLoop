@@ -115,36 +115,47 @@ def test_verify_before_reuse(api, monkeypatch):
 
     with session(LOCAL_SUBJECT) as (conn, _):
         conn.execute("update tickets set status='open' where id=%s", (tid,))
-    info = api.post(
-        "/api/v1/tickets/" + tid + "/resolve",
-        json={
-            "developer_id": dev["id"],
-            "root_cause": "slow scan",
-            "technical_explanation": "Full table scan",
-            "resolution_description": "Added index for slow dashboard",
-            "changed_components": ["orders"],
-            "testing_evidence": "benchmark",
-        },
-    ).json()
-    assert not info["verified"]
-    url = "/api/v1/resolutions/" + info["id"]
-    assert api.post(url + "/confirm").status_code == 404
-    assert not any(
-        d["category"] == "resolution"
-        for d in api.get("/api/v1/clients/" + ids["client_id"] + "/memory").json()["documents"]
-    )
-    assert api.post(url + "/verify", json={"verification_source": "load test"}).json()["verified"]
-    newer = api.post(
-        "/api/v1/tickets/" + tid + "/resolve",
-        json={
-            "developer_id": dev["id"],
-            "root_cause": "slow scan",
-            "technical_explanation": "Another table scan",
-            "resolution_description": "Optimized slow dashboard query",
-            "changed_components": ["orders"],
-            "testing_evidence": "benchmark",
-        },
-    ).json()
+    from uuid import UUID
+
+    from app.api.v1.endpoints.outcomes import Resolution, resolve
+
+    # This replacement transaction starts before the first fix, but acquires the lock later.
+    with session(LOCAL_SUBJECT) as delayed:
+        info = api.post(
+            "/api/v1/tickets/" + tid + "/resolve",
+            json={
+                "developer_id": dev["id"],
+                "root_cause": "slow scan",
+                "technical_explanation": "Full table scan",
+                "resolution_description": "Added index for slow dashboard",
+                "changed_components": ["orders"],
+                "testing_evidence": "benchmark",
+            },
+        ).json()
+        assert not info["verified"]
+        url = "/api/v1/resolutions/" + info["id"]
+        assert api.post(url + "/confirm").status_code == 404
+        assert not any(
+            d["category"] == "resolution"
+            for d in api.get("/api/v1/clients/" + ids["client_id"] + "/memory").json()["documents"]
+        )
+        assert api.post(url + "/verify", json={"verification_source": "load test"}).json()[
+            "verified"
+        ]
+        replacement = resolve(
+            UUID(tid),
+            Resolution(
+                developer_id=dev["id"],
+                root_cause="slow scan",
+                technical_explanation="Another table scan",
+                resolution_description="Optimized slow dashboard query",
+                changed_components=["orders"],
+                testing_evidence="benchmark",
+            ),
+            delayed,
+        )
+    newer = {"id": str(replacement["id"])}
+    assert api.get("/api/v1/tickets/" + tid).json()["resolutions"][0]["id"] == newer["id"]
     latest = "/api/v1/resolutions/" + newer["id"]
     assert api.post(latest + "/verify", json={"verification_source": "final test"}).is_success
     assert api.post(url + "/confirm").status_code == 409

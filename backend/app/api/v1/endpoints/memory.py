@@ -149,7 +149,7 @@ def remove(cid: UUID, mid: UUID, state=Depends(admin)):
     db, a = state
     try:
         service.forget(db, cid, mid)
-    except httpx.HTTPError:
+    except (httpx.HTTPError, RuntimeError, ValueError):
         raise HTTPException(502, "Remote deletion unconfirmed. Try again.")
     audit(db, a, "deleted", "memory", mid)
     return {"deleted": mid}

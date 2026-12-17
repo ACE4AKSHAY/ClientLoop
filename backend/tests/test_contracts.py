@@ -147,6 +147,85 @@ def test_retention_retry_and_provenance(api, db, monkeypatch):
     )
 
 
+def test_pending_and_remote_deletion_after_provider_switch(api, monkeypatch):
+    ids = records(api)
+    base = "/api/v1/clients/" + ids["client_id"] + "/memory"
+    row = api.post(
+        "/api/v1/feedback",
+        json={**ids, "confirmed": True, "original_content": "Prefer short updates."},
+    ).json()
+
+    def note(content):
+        return api.post(
+            base + "/notes",
+            json={
+                "reviewed": True,
+                "category": "preference",
+                "content": content,
+                "feedback_id": row["id"],
+            },
+        ).json()["id"]
+
+    monkeypatch.setattr(cfg, "hindsight_api_key", "")
+    assert api.delete(base + "/" + note("Prefer short updates")).is_success
+    mid = note("Prefer short updates")
+    monkeypatch.setattr(cfg, "memory_provider", "hindsight")
+    monkeypatch.setattr(cfg, "hindsight_api_key", "fixture")
+    monkeypatch.setattr(Hindsight, "retain", lambda *_: None)
+    assert api.post(base + "/sync").json()["saved"] == 1
+    monkeypatch.setattr(cfg, "memory_provider", "local")
+    assert api.post(base + "/sync").json()["saved"] == 0
+    assert api.get(base).json()["documents"][0]["status"] == "retained"
+    assert note("Prefer short updates.") == mid
+    assert api.post(base + "/sync").json()["saved"] == 1
+    monkeypatch.setattr(cfg, "hindsight_api_key", "")
+    assert api.delete(base + "/" + mid).status_code == 502
+    assert api.get(base).json()["documents"][0]["may_be_remote"]
+    monkeypatch.setattr(cfg, "hindsight_api_key", "fixture")
+    deleted = []
+    monkeypatch.setattr(Hindsight, "remove", lambda self, ref: deleted.append(str(ref)))
+    assert api.delete(base + "/" + mid).is_success
+    assert deleted == [mid] and api.get(base).json()["documents"] == []
+
+
+def test_policy_disable_waits_for_active_batch(api, monkeypatch):
+    from psycopg.errors import LockNotAvailable
+
+    from app.repositories.db import session
+    from app.security.auth import LOCAL_SUBJECT
+
+    ids = records(api)
+    row = api.post(
+        "/api/v1/feedback",
+        json={**ids, "confirmed": True, "original_content": "Prefer short updates."},
+    ).json()
+    base = "/api/v1/clients/" + ids["client_id"] + "/memory"
+    for category in ("requirement", "preference"):
+        api.post(
+            base + "/notes",
+            json={
+                "reviewed": True,
+                "category": category,
+                "content": "Prefer short updates",
+                "feedback_id": row["id"],
+            },
+        ).raise_for_status()
+    monkeypatch.setattr(cfg, "memory_provider", "hindsight")
+    monkeypatch.setattr(cfg, "hindsight_api_key", "fixture")
+
+    def retain(self, doc):
+        with pytest.raises(LockNotAvailable), session(LOCAL_SUBJECT) as (db, _):
+            db.execute(
+                "select 1 from memory_settings where client_id=%s for update nowait",
+                (doc["client_id"],),
+            )
+
+    monkeypatch.setattr(Hindsight, "retain", retain)
+    assert api.post(base + "/sync").json()["saved"] == 2
+    assert api.patch(base + "/settings", json={"enabled": False}).is_success
+    assert api.post(base + "/sync").status_code == 409
+
+
 def test_invalid_project_and_member_denied(api, seed):
     from app.main import app
     from app.security.auth import identity

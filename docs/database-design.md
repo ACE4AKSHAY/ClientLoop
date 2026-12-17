@@ -7,3 +7,7 @@ Organizations own members, clients, projects and developers. The authenticated s
 A Supabase user requires a matching users.auth_user_id provisioned by a trusted operator. A sign-in alone never grants membership. RLS supplements the API. Its database login is trusted to establish transaction settings and must never be placed on the client.
 
 Migration 20261217044600 adds a per-attempt ID, GitHub author ID and start time to tickets. It leaves existing linked GitHub issues intact. Apply all migrations in order before starting the new API.
+
+Migration 20261217045100 adds entered_at for manual commitments and may_be_remote for memory documents. The backfill uses recorded manual creation events and marks previously retained or failed deliveries. Pre-upgrade rows already relabelled local or pending cannot prove past delivery. Reconcile those with the provider before deletion if the database previously switched providers. The demo had ten retained rows and no ambiguous rows.
+
+Record replacement fixes using the database clock after locking the ticket. Both the confirmation check and the ticket view use the same resolution ordering.

@@ -27,13 +27,15 @@ def retrieve(state: RunState):
         linked = (
             db.execute(
                 """select distinct on (m.id) m.id memory_id,t.id,t.status,t.github_issue_number,a.developer_id,
-             t.sync_status='open' and exists(select 1 from ticket_sync s where s.ticket_id=t.id and s.state='closed') reopened
+             (select min(s.created_at) from ticket_sync s where s.ticket_id=t.id and s.state='open'
+              and s.created_at < %s and s.created_at > (select max(c.created_at) from ticket_sync c
+                where c.ticket_id=t.id and c.state='closed' and c.created_at < %s)) reopened_at
              from memories m join tickets t on t.feedback_id=m.feedback_id
              left join assignments a on a.ticket_id=t.id and a.approved_by is not null
              where m.id=any(%s::uuid[]) and (m.category <> 'resolution' or
                  exists(select 1 from resolutions r where r.id=m.source_id and r.ticket_id=t.id))
              order by m.id,t.created_at desc,t.id""",
-                ([doc["id"] for doc in docs],),
+                (f["submitted_at"], f["submitted_at"], [doc["id"] for doc in docs]),
             ).fetchall()
             if docs
             else []
@@ -47,7 +49,7 @@ def retrieve(state: RunState):
                     owner_id=str(row["developer_id"]),
                     status=row["status"],
                     issue_number=row["github_issue_number"],
-                    reopened=bool(row["reopened"]),
+                    reopened_at=row["reopened_at"],
                 )
     return {"documents": docs}
 

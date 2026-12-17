@@ -17,54 +17,65 @@ def destination(db, config, m):
     return config["memory_bank_id"]
 
 
-def settings(db, cid):
+def settings(db, cid, *, writing=False):
+    # A disable cannot commit while this transaction is sending a batch.
+    lock = " for share of m" if writing else ""
     return one(
         db,
-        "select c.memory_bank_id,m.* from memory_settings m join clients c on c.id=m.client_id where c.id=%s",
+        "select c.memory_bank_id,m.* from memory_settings m join clients c on c.id=m.client_id where c.id=%s"
+        + lock,
         cid,
     )
 
 
-def stage(db, f, kind, source, content, meta, when=None):
-    if not settings(db, f["client_id"])["enabled"]:
+def stage(db, f, kind, source, content, meta, when=None, *, insert_only=False):
+    if not settings(db, f["client_id"], writing=True)["enabled"]:
         return None
     clean = minimize(content)[:1800]
     if not clean.strip():
         return None
-    return one(
-        db,
+    conflict = (
+        "nothing"
+        if insert_only
+        else """update set content=excluded.content,metadata=excluded.metadata,
+       occurred_at=case when memories.content=excluded.content then memories.occurred_at else excluded.occurred_at end,
+       status=case when memories.content=excluded.content then memories.status else 'pending' end"""
+    )
+    return db.execute(
         """insert into memories(organization_id,client_id,project_id,feedback_id,source_id,category,content,metadata,occurred_at)
        values (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-       on conflict(organization_id,category,source_id) do update set content=excluded.content,metadata=excluded.metadata,
-       occurred_at=case when memories.content=excluded.content then memories.occurred_at else excluded.occurred_at end,
-       status=case when memories.content=excluded.content then memories.status else 'pending' end returning *""",
-        f["organization_id"],
-        f["client_id"],
-        f["project_id"],
-        f["id"],
-        source,
-        kind,
-        clean,
-        Jsonb(meta),
-        when or f["submitted_at"],
-    )
+       on conflict(organization_id,category,source_id) do """
+        + conflict
+        + " returning *",
+        (
+            f["organization_id"],
+            f["client_id"],
+            f["project_id"],
+            f["id"],
+            source,
+            kind,
+            clean,
+            Jsonb(meta),
+            when or f["submitted_at"],
+        ),
+    ).fetchone()
 
 
-def stage_promise(db, feedback, promise, metadata, when=None):
+def stage_promise(db, feedback, promise, metadata):
     text = promise["description"]
     deadline = promise["deadline"]
     if deadline and deadline.isoformat() not in text:
         text += " · Due " + deadline.isoformat()
-    return stage(db, feedback, "promise", promise["id"], text, metadata, when)
+    return stage(db, feedback, "promise", promise["id"], text, metadata, promise["entered_at"])
 
 
 def sync(db, cid):
-    config = settings(db, cid)
+    config = settings(db, cid, writing=True)
     if not config["enabled"]:
         raise HTTPException(409, "Memory disabled for this client.")
     status = "retained" if cfg.memory_provider == "hindsight" else "local"
     docs = db.execute(
-        """select * from memories where client_id=%s and status<>%s
+        """select * from memories where client_id=%s and status<>%s and status<>'retained'
         and created_at > now()-make_interval(days=>%s) order by occurred_at limit 10 for update skip locked""",
         (cid, status, config["retention_days"]),
     ).fetchall()
@@ -72,7 +83,9 @@ def sync(db, cid):
     for m in docs:
         try:
             if status == "retained":
-                Hindsight(destination(db, config, m)).retain(m)
+                remote = Hindsight(destination(db, config, m))
+                db.execute("update memories set may_be_remote=true where id=%s", (m["id"],))
+                remote.retain(m)
             db.execute(
                 "update memories set status=%s,last_error=null where id=%s", (status, m["id"])
             )
@@ -121,7 +134,7 @@ def search(db, base, args, bank, project, query, reflect):
         if reflect:
             raise HTTPException(409, "Reflection requires Hindsight.")
         rows = db.execute(
-            base + " and status='local' order by occurred_at desc limit 60", args
+            base + " and status in ('local','retained') order by occurred_at desc limit 60", args
         ).fetchall()
         terms = set(re.findall(r"\w{4,}", query.lower()))
         docs = [m for m in rows if terms.intersection(re.findall(r"\w{4,}", m["content"].lower()))]
@@ -152,6 +165,6 @@ def search(db, base, args, bank, project, query, reflect):
 def forget(db, cid, mid):
     c = settings(db, cid)
     row = one(db, "select * from memories where client_id=%s and id=%s for update", cid, mid)
-    if row["status"] != "local" or cfg.memory_provider == "hindsight":
+    if row["may_be_remote"] or row["status"] == "retained":
         Hindsight(destination(db, c, row)).remove(mid)
     db.execute("delete from memories where id=%s", (mid,))
