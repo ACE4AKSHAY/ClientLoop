@@ -20,6 +20,23 @@ KEYS = ROOT + "/integrations/keys/"
 WORKSPACE = ROOT + "/workspace"
 
 
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_provider_key_preflight_only_accepts_the_frontend(api, method):
+    headers = {
+        "Origin": cfg.allowed_origin,
+        "Access-Control-Request-Method": method,
+        "Access-Control-Request-Headers": "authorization,content-type",
+    }
+    response = api.options(KEYS + "ai", headers=headers)
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == cfg.allowed_origin
+    assert method in response.headers["access-control-allow-methods"]
+    headers["Origin"] = "https://unrelated.test"
+    denied = api.options(KEYS + "ai", headers=headers)
+    assert denied.status_code == 400
+    assert "access-control-allow-origin" not in denied.headers
+
+
 @pytest.fixture
 def owner(api, github, monkeypatch):
     monkeypatch.setattr(cfg, "github_workspace_signup", True)

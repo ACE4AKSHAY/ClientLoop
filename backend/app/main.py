@@ -8,25 +8,59 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import HttpUrl
 
 from app.api.v1.router import router
 from app.core.config import cfg
 from app.repositories.db import pool
 from app.security.auth import login, logout, work_scope
 from app.security.limits import BodyLimit, client_ip
+from app.services.providers import storage_ready
+
+
+def check_hosted_settings():
+    if cfg.app_mode != "supabase":
+        return
+    try:
+        origin = HttpUrl(cfg.allowed_origin)
+        valid = (
+            origin.scheme == "https"
+            and origin.username is None
+            and origin.password is None
+            and origin.path == "/"
+            and "*" not in cfg.allowed_origin
+            and str(origin) == cfg.allowed_origin + "/"
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise RuntimeError("Set ALLOWED_ORIGIN to the frontend HTTPS origin without a final slash.")
+    if cfg.signup_enabled and not storage_ready():
+        raise RuntimeError("Personal signup requires a valid WORKSPACE_ENCRYPTION_KEY.")
+
+
+def check_schema(db):
+    # Resolve columns and grants without fetching any workspace records.
+    try:
+        db.execute("select personal_owner from clientloop.organizations limit 0")
+        db.execute("select may_be_remote from clientloop.memories limit 0")
+        db.execute("select ciphertext from clientloop.provider_credentials limit 0")
+    except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn) as exc:
+        raise RuntimeError("Apply pending ClientLoop migrations. See docs/deployment.md.") from exc
 
 
 @asynccontextmanager
 async def lifespan(app):
-    pool.open()
-    with pool.connection() as db:
-        role = db.execute(
-            "select current_user as name,rolsuper,rolbypassrls from pg_roles where rolname=current_user"
-        ).fetchone()
-        if role["name"] != "clientloop_app" or role["rolsuper"] or role["rolbypassrls"]:
-            raise RuntimeError("Use the restricted clientloop_app database role.")
-    yield
-    pool.close()
+    check_hosted_settings()
+    with pool:
+        with pool.connection() as db:
+            role = db.execute(
+                "select current_user as name,rolsuper,rolbypassrls from pg_roles where rolname=current_user"
+            ).fetchone()
+            if role["name"] != "clientloop_app" or role["rolsuper"] or role["rolbypassrls"]:
+                raise RuntimeError("Use the restricted clientloop_app database role.")
+            check_schema(db)
+        yield
 
 
 app = FastAPI(title="ClientLoop", version="1.0", lifespan=lifespan)
@@ -34,7 +68,7 @@ app.add_middleware(BodyLimit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[cfg.allowed_origin],
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 hits = defaultdict(deque)
