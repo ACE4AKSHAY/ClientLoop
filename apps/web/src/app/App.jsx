@@ -21,10 +21,10 @@ export default function App() {
     [revision, tick] = useState(0);
   const navigate = useNavigate();
   const latestRequest = useRef(0);
-  async function refresh() {
+  async function refresh(openWorkspace = false) {
     const request = ++latestRequest.current;
     try {
-      const d = await loadData();
+      const d = await loadData(openWorkspace);
       if (request !== latestRequest.current) return;
       setData(d);
       tick((x) => x + 1);
@@ -39,7 +39,7 @@ export default function App() {
         if (state.error) fail(state.error);
         if (state.authenticated) {
           if (state.returnPath) navigate(state.returnPath, { replace: true });
-          await refresh();
+          await refresh(state.openWorkspace);
         }
       })
       .catch((e) => fail(e.message));
@@ -80,6 +80,12 @@ export default function App() {
           <Brand />
           <h1>Sign in</h1>
           {error && <p role="alert">{error}</p>}
+          {auth.githubSignup && (
+            <p className="signin-hint">
+              GitHub opens your workspace or creates one on your first visit.
+              {auth.mode === "local" && " The demo password opens the sample workspace."}
+            </p>
+          )}
           {auth.github && (
             <button
               disabled={busy}

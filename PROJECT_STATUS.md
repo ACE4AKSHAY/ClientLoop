@@ -2,7 +2,11 @@
 
 ## Current handoff
 
-The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode requires explicit workspace membership. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
+GitHub sign-in now opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). The local password still opens the seeded demo. Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting.
+
+Tests cover two GitHub identities, simultaneous first sign-ins, membership preservation, local demo isolation and restricted database writes. They use simulated Supabase Auth responses and a disposable PostgreSQL database.
+
+The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode defaults to invitation-only access. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
 
 The local acceptance run covers two real GitHub issues, one real assignment and later use of both verified synthetic fixes. The team still needs to choose licensing terms. Provider cleanup is manual. Production-scale jobs and broad accuracy studies remain outside the verified demo. For a file-by-file change list use `git diff --name-status 1e60b91...HEAD`. Use `git log --first-parent --oneline` to inspect the branch merges.
 
