@@ -1,5 +1,7 @@
 # Access and data handling
 
+The public `/demo` route renders a fixed, read-only example inside the web app. It does not load a session, create a user or access any workspace API. Everything in that example is public. The password-protected local demo database is separate and can change independently.
+
 Supabase sign-in is checked through the project's Auth user endpoint. Client-provided organization IDs, roles and profile metadata cannot grant membership. The service resolves auth_user_id under a self-read policy, then applies the resulting scope with transaction-local database settings. Local mode uses a generated password, expiring server sessions and a single seeded workspace. Do not deploy local mode publicly.
 
 Admin operations include changing integration destinations, managing developer availability, verifying fixes, recording customer confirmation, setting memory policy, deleting memory and approving publication. The backend binds the GitHub destination to one workspace. Agents cannot approve a draft, change policy or execute tools. The first version limits sign-in and API traffic in process. Hosted deployments need platform request limits and appropriate operational monitoring.

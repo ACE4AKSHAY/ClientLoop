@@ -27,6 +27,8 @@ The Backend workflow also runs a Docker Compose smoke test on a fresh GitHub run
 
 ## Current test set
 
+The Playwright tests in `apps/web/e2e/demo.spec.js` enter the guest workspace from the sign-in page and by direct URL with the backend blocked. They check saved recommendations, draft previews, the mobile source filter, exit to sign-in and the absence of workspace requests. The public example lives in `apps/web/src/features/demo/snapshot.js`. Keep it synthetic and review individual fields before changing it. Never dump a database or a raw provider response into the web bundle.
+
 On a disposable database run `python -m pytest -q tests/test_workspaces.py` from backend. Tests use simulated Supabase responses and real PostgreSQL transactions. They check first login, concurrent login, existing team roles, password-demo isolation, scope enforcement and rejected identity claims. The browser test follows a simulated GitHub callback through a failed first dashboard request and a retry, then opens the first-client form.
 
 For a live check, sign in with GitHub, add a synthetic client, sign out and sign in again. The client should still be there. Sign out, use the local password, and confirm the client is absent. Check a different GitHub account in another browser profile with open signup enabled. It should start empty. Do not run the tests against the shared demo database.

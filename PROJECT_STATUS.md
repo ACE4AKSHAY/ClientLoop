@@ -2,6 +2,8 @@
 
 ## Current handoff
 
+**Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
+
 GitHub sign-in now opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). The local password still opens the seeded demo. Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting.
 
 Tests cover two GitHub identities, simultaneous first sign-ins, membership preservation, local demo isolation and restricted database writes. They use simulated Supabase Auth responses and a disposable PostgreSQL database.
