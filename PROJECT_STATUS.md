@@ -2,15 +2,35 @@
 
 ## Current handoff
 
-The optional [judge API](docs/judge-access.md) restricts a dedicated Supabase instance of the backend to invited members, a deadline and a shared action limit. The regular local workflow stays available. No new schema migration is required beyond the four existing migrations. The hosted database has a separate synthetic Cedar workspace with six reports and eight retained documents. A live run used three earlier reports, two verified fixtures, a preference and a promise. No real judge was invited, no GitHub issue was published, and no site was deployed in this rehearsal.
+Before restarting workers on an older database, apply all outstanding migrations through `20261219172609_workspace_provider_credentials.sql`. Keep access to the original Hindsight project for [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
+
+### Earlier rehearsal on this fork
+
+The optional [judge API](docs/judge-access.md) restricts a dedicated Supabase instance of the backend to invited members, a deadline and a shared action limit. The regular local workflow stays available. The hosted database has a separate synthetic Cedar workspace with six reports and eight retained documents. A live run used three earlier reports, two verified fixtures, a preference and a promise. No real judge was invited, no GitHub issue was published, and no site was deployed in this rehearsal.
 
 Validation included Ruff, 56 backend tests, 11 decision cases, three frontend tests, the web build and six Chrome scenarios. In-process checks against the hosted database confirmed health, rejection of unsigned requests and disabled local login. Judge authorization and concurrent budget tests used simulated auth responses on a disposable database. Test the real OAuth callback and an invited account on the final HTTPS site before sending the link.
 
 The hosted database rehearsal reproduced a Groq response missing the required decisions array. The extraction fix keeps strict parsing, prompts for empty arrays and retries only that class of HTTP 400 once. All 13 contract cases and Ruff passed. The next live comparison completed with seven eligible sources and a medium-to-high priority change.
 
-Before restarting workers on an older database, apply all outstanding migrations through 20261217123500. See [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
+### Integrated features
 
-The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode requires explicit workspace membership. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
+On `feature/workspace-provider-keys`, GitHub workspace admins manage Groq, OpenAI or OpenRouter for extraction and Hindsight Cloud for memory from [Integrations](docs/provider-keys.md). Credentials are encrypted per workspace. Personal workspaces never inherit server keys. The guest snapshot remains offline. Operators must provide a stable backend-only `WORKSPACE_ENCRYPTION_KEY` and explicitly enable personal signup for new accounts. See [deployment and upgrades](docs/deployment.md).
+
+The integrated local run passed migrations, seed, Ruff, 59 backend tests, 11 decision cases, four frontend tests, the production build and nine Chrome scenarios. The new checks used disposable PostgreSQL, simulated GitHub identities and simulated provider responses. They cover key isolation, save, replace, removal, provider selection, and the guest preview with API requests blocked. Live provider authorization, hosted redirects and deployment still need an operator check.
+
+On `fix/guest-demo-auth-reuse`, entering sign-in three times in one tab reuses one Supabase client and checks the session each time. The regression test reproduced three clients before the change. With the fix, Ruff, 48 backend tests, 11 decision cases, four frontend tests, the production build and eight Chrome scenarios passed. The second-account instructions now distinguish first-time users from existing members.
+
+A local test used disposable PostgreSQL, simulated sign-in and extraction, and local memory. The GitHub CLI read the real repository, collaborators and labels. ClientLoop generated a draft with a confirmed public destination. Another workspace could neither access the connection nor read the ticket. The test stopped at preview. It did not publish an issue or exercise live AI providers.
+
+**Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
+
+GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Keep signup off for invitation-only hosting.
+
+On the branch based on upstream main, Ruff, 48 backend tests, 11 decision cases, three frontend tests, the production build and eight browser tests passed. The suite simulates Supabase Auth and uses a disposable PostgreSQL database to test two accounts, concurrent sign-ins, existing team roles and demo isolation.
+
+The local fork also passed a real GitHub and Supabase sign-in check in Chrome. The first login opened an empty workspace. After sign-out, the guest demo showed the recorded comparison. The second login returned the same workspace ID. The seeded workspace retained all eight reports. A second live account and hosted redirects remain untested.
+
+The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode defaults to invitation-only access. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
 
 The local acceptance run covers two real GitHub issues, one real assignment and later use of both verified synthetic fixes. The team still needs to choose licensing terms. Provider cleanup is manual. Production-scale jobs and broad accuracy studies remain outside the verified demo. For a file-by-file change list use `git diff --name-status 1e60b91...HEAD`. Use `git log --first-parent --oneline` to inspect the branch merges.
 

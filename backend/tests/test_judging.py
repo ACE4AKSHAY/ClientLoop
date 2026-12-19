@@ -65,6 +65,7 @@ def test_judge_config_requires_complete_hosted_settings():
         {"groq_api_key": ""},
         {"hindsight_api_key": ""},
         {"judge_action_limit": 0},
+        {"github_workspace_signup": True},
     ):
         with pytest.raises(ValidationError) as err:
             Config(
@@ -181,6 +182,9 @@ def test_only_synthetic_comparisons_and_scoped_recall(api, panel, monkeypatch):
         ("POST", "feedback"),
         ("POST", "clients"),
         ("PATCH", "settings"),
+        ("POST", "workspace"),
+        ("PUT", "integrations/keys/ai"),
+        ("DELETE", "integrations/keys/memory"),
         ("DELETE", "integrations/github"),
         ("POST", f"tickets/{uuid4()}/approve"),
     ):

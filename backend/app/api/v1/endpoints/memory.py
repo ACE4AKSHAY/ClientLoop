@@ -12,6 +12,7 @@ from app.repositories.db import audit, one, session
 from app.schemas.intake import Form
 from app.security.auth import admin, identity, work_scope
 from app.security.judging import reserve_action
+from app.services.providers import credential
 
 router = APIRouter(prefix="/clients/{cid}/memory")
 
@@ -93,7 +94,7 @@ def list_docs(cid: UUID, state=work_scope):
         "select *,created_at+make_interval(days=>%s)<=now() expired from memories where client_id=%s order by occurred_at desc",
         (info["retention_days"], cid),
     ).fetchall()
-    return {"provider": cfg.memory_provider, "policy": info, "documents": rows}
+    return {"provider": credential(db, "memory").memory_mode, "policy": info, "documents": rows}
 
 
 @router.patch("/settings")
@@ -146,7 +147,11 @@ def retrieve(cid, data, state):
         "client",
         cid,
     )
-    return {"documents": docs, "reflection": reflection, "provider": cfg.memory_provider}
+    return {
+        "documents": docs,
+        "reflection": reflection,
+        "provider": credential(db, "memory").memory_mode,
+    }
 
 
 @router.post("/sync")

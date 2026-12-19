@@ -15,7 +15,7 @@ A modular monolith keeps one source of truth for client history. React uses the 
 | Web | React, JavaScript, Vite, Tailwind CSS, Supabase JS. Only the URL and publishable key reach the browser. |
 | HTTP | FastAPI, Pydantic, /api/v1, Bearer credentials. The browser never selects its authorization scope. |
 | Data | psycopg with a restricted role, SQL migrations in database/migrations. PostgreSQL 17+. |
-| Intelligence | LangGraph, Groq strict JSON via HTTP, Hindsight v1 REST via HTTP. No additional embedding store. |
+| Intelligence | LangGraph, Groq, OpenAI or OpenRouter strict JSON via HTTP, Hindsight v1 REST via HTTP. No additional embedding store. |
 | Engineering | GitHub REST issue preview, approved creation, reconciliation, sync. |
 | Verification | pytest, Vitest, Playwright, disposable PostgreSQL, separate live checks. |
 

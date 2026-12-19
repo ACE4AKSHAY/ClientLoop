@@ -74,14 +74,21 @@ def minimize(text):
     )
 
 
-def extract(content):
-    if not cfg.groq_api_key:
+CHAT_ENDPOINTS = {
+    "groq": "https://api.groq.com/openai/v1/chat/completions",
+    "openai": "https://api.openai.com/v1/chat/completions",
+    "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+}
+
+
+def extract(content, *, account=None):
+    provider = account.provider if account else "groq"
+    key = account.reveal() if account else cfg.groq_api_key
+    if not key:
         raise RuntimeError("Groq is not configured")
     body = {
-        "model": cfg.groq_model,
+        "model": account.model if account else cfg.groq_model,
         "temperature": 0,
-        "reasoning_effort": "low",
-        "max_completion_tokens": 3000,
         "messages": [
             {"role": "system", "content": PROMPT},
             {"role": "user", "content": json.dumps({"feedback": minimize(content)})},
@@ -95,15 +102,20 @@ def extract(content):
             },
         },
     }
+    if provider == "groq":
+        body["reasoning_effort"] = "low"
+    if provider == "openrouter":
+        body["provider"] = {"require_parameters": True}
+    body["max_tokens" if provider == "openrouter" else "max_completion_tokens"] = 3000
     for attempt in range(2):
         try:
             response = httpx.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": "Bearer " + cfg.groq_api_key},
+                CHAT_ENDPOINTS[provider],
+                headers={"Authorization": "Bearer " + key},
                 json=body,
                 timeout=35,
             )
-            if response.status_code == 400 and attempt == 0:
+            if provider == "groq" and response.status_code == 400 and attempt == 0:
                 try:
                     code = response.json()["error"]["code"]
                 except (ValueError, KeyError, TypeError):

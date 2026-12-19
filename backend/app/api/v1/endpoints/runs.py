@@ -8,6 +8,7 @@ from app.repositories.db import one, session
 from app.schemas.intake import Form
 from app.security.auth import identity, work_scope
 from app.security.judging import reserve_action
+from app.services.providers import credential
 from app.workflows.graphs.triage import run
 
 router = APIRouter()
@@ -45,6 +46,13 @@ def process(fid: UUID, data: Options, tasks: BackgroundTasks, subject: UUID = De
                 raise HTTPException(403, "Use Compare memory on a synthetic report.")
             reserve_action(db, a)
         mode = data.memory and policy["enabled"]
+        ai = credential(db, "ai")
+        if ai.managed:
+            ai.reveal()
+        if mode:
+            memory = credential(db, "memory")
+            if memory.managed and memory.memory_mode == "hindsight":
+                memory.reveal()
         recover(db)
         row = one(
             db,

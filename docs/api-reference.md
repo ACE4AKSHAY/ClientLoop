@@ -4,7 +4,7 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 
 | Resource | Routes |
 | --- | --- |
-| Access | GET /config, POST /login, POST /logout, GET /me, GET /workspace |
+| Access | GET /config, POST /login, POST /logout, GET /me, GET or POST /workspace |
 | Clients | GET or POST /clients, GET /clients/{id}, GET /clients/{id}/history, POST /clients/{id}/contacts |
 | Projects and developers | GET or POST /projects, GET or POST /developers, GET or PATCH /developers/{id} |
 | Feedback | GET or POST /feedback, GET /feedback/{id}, POST /feedback/{id}/process |
@@ -15,8 +15,15 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 | Commitments | GET or POST /promises, PATCH /promises/{id} |
 | GitHub | POST /integrations/github/connect, GET /integrations/github/status, DELETE /integrations/github |
 | Workspace | GET or PATCH /settings, GET /audit-logs |
+| Provider keys | PUT or DELETE /integrations/keys/{slot} |
+
+For `slot=ai`, send a JSON object with `provider` set to `groq`, `openai` or `openrouter` and `key` set to the provider credential. For `slot=memory` use `provider=hindsight`. PUT replaces the selected slot. DELETE takes no body. The authenticated admin's workspace is implicit. The password demo and non-admins receive 403. Invalid input returns 422. Missing encryption configuration returns 503 on save. Successful responses contain only `saved` or `removed` set to true.
+
+Read `settings.providers` from the workspace response or `providers` on GET /settings for `editable`, `storage_ready`, `ai`, `models`, `ai_source` and `memory_source`. Each source is `workspace`, `server` or `missing`. A saved credential has not necessarily been accepted by the provider. See [workspace API keys](provider-keys.md).
 
 GET /workspace returns the signed-in member, workspace settings, clients, projects, developers, feedback, ticket summaries, promises and recent agent-runs. The dashboard uses one request and a single scoped connection. Open /tickets/{id} for the full issue, preview and model output. The individual endpoints remain available.
+
+When GET /config returns `github_signup: true`, GitHub sign-in sends an authenticated POST /workspace with `{}`. It returns the same dashboard data, creating a personal workspace only when membership is missing. The server derives the account and role. Subsequent list refreshes use GET. The password demo and invitation-only servers use GET directly. GET never creates membership.
 
 For an unconfirmed publication, use Sync first. Only an admin who has checked GitHub may call POST /tickets/{id}/recover with the current publication_id and checked_repository set to true. It can return the ticket to review after five minutes and a new search. It never publishes. See [publication recovery](github-integration.md).
 

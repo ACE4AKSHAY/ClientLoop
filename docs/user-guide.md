@@ -1,5 +1,11 @@
 # Operator and demo guide
 
+## Choose a workspace
+
+- Select **Explore demo** to inspect a saved, read-only comparison without signing in or entering keys. **Exit demo** returns you to sign-in.
+- Sign in with **GitHub** for your existing workspace or, if signup is enabled, a new personal one. Open **Integrations → Workspace API keys**. An admin can save an AI key for Groq, OpenAI or OpenRouter and a Hindsight Cloud key for memory. [Connect and test the providers](provider-keys.md) before adding real feedback. All workspace members use those provider accounts.
+- The local demo password opens the editable seed with server settings. Use that workspace for the Cedar walkthrough below.
+
 ## One-minute walkthrough
 
 1. Open Tickets. The first dashboard report has a historical fix by Rahul. A genuine GitHub link appears only after provider synchronization.

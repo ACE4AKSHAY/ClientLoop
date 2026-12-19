@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,9 +16,11 @@ class Config(BaseSettings):
     database_url: str
     local_password: str = ""
     local_github_id: str = ""
+    github_workspace_signup: bool = False
     allowed_origin: str = "http://127.0.0.1:5173"
     supabase_url: str = ""
     supabase_publishable_key: str = ""
+    workspace_encryption_key: SecretStr = SecretStr("")
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
     hindsight_url: str = "https://api.hindsight.ai"
@@ -41,13 +43,21 @@ class Config(BaseSettings):
             raise ValueError("Set both JUDGE_ORGANIZATION_ID and JUDGE_ACCESS_UNTIL.")
         if self.app_mode != "supabase" or self.memory_provider != "hindsight":
             raise ValueError("Judge access requires Supabase and Hindsight.")
+        if self.github_workspace_signup:
+            raise ValueError("Disable personal signup on a dedicated judge server.")
         if not self.groq_api_key.strip() or not self.hindsight_api_key.strip():
             raise ValueError("Configure both AI providers on the judge server.")
         return self
 
+    @property
+    def signup_enabled(self) -> bool:
+        return self.github_workspace_signup or (
+            self.app_mode == "local" and bool(self.local_github_id)
+        )
+
 
 cfg = Config()
-if (cfg.app_mode == "supabase" or cfg.local_github_id) and (
+if (cfg.app_mode == "supabase" or cfg.signup_enabled) and (
     not cfg.supabase_url.startswith("https://")
     or not cfg.supabase_publishable_key.startswith("sb_publishable_")
 ):
