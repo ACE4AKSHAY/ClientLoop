@@ -6,7 +6,9 @@ ClientLoop turns a client report into a reviewable engineering ticket. It recall
 
 **Just looking?** Choose **Explore demo** or open [the local read-only demo](http://127.0.0.1:5173/demo). It works with only the web app running. Inspect the Cedar reports, compare saved recommendations and filter seven evidence records without signing in. It uses a fixed synthetic example and makes no calls to the API or AI providers.
 
-For a fresh live run, use the local password and the seeded database with provider keys configured.
+**Using GitHub?** Open **Overview → Manage API keys** or **Integrations**. Choose Groq, OpenAI or OpenRouter and save the matching key. Save a Hindsight Cloud key for project memory. Workspace admins manage these credentials for all members. Personal workspaces start empty and never spend the server's provider credits. See [provider setup](docs/provider-keys.md) and [hosting](docs/deployment.md).
+
+For a live run with the seeded Cedar data, use the local password and configure the server's demo keys.
 
 ## Set up a fresh local workspace
 
@@ -66,7 +68,7 @@ Keep the API running. In a second terminal at the repo root, run `npm.cmd --pref
 
 ## Which keys do I need?
 
-Add only the settings you need to the root `.env`. See [`.env.example`](.env.example) for defaults.
+The server needs one stable `WORKSPACE_ENCRYPTION_KEY` to save workspace keys. New local setups generate it automatically. Existing installations must [upgrade the database and configure the encryption key](docs/deployment.md#workspace-key-storage). Add only the server settings you need to the root `.env`. See [`.env.example`](.env.example) for defaults.
 
 - **Python API** — Stop Uvicorn and rerun the command from step 2.
 - **Docker API** — Run `docker compose up -d api` to recreate the container with the changed settings. A restart alone keeps the old environment.
@@ -76,8 +78,10 @@ Sign back in and check **Integrations** for the expected services and GitHub rep
 | To try | Settings |
 | --- | --- |
 | Dashboard, local search and automated tests | No external keys. Keep `APP_MODE=local` and `MEMORY_PROVIDER=local`. |
-| Analyze feedback or run a comparison | Set `GROQ_API_KEY` for issue extraction. The default model is `openai/gpt-oss-120b`. |
-| Use real Hindsight memory and reflection | Set `MEMORY_PROVIDER=hindsight`, `HINDSIGHT_URL=https://api.hindsight.ai` and `HINDSIGHT_API_KEY`. |
+| Analyze in a personal workspace | Save a key under **Integrations → AI extraction**. The backend accepts one AI provider at a time. |
+| Use Hindsight in a personal workspace | Save a key under **Integrations → Hindsight memory**. A saved key enables Hindsight even if local search is the server default. |
+| Analyze in the editable password demo | Set `GROQ_API_KEY` for issue extraction. The default model is `openai/gpt-oss-120b`. |
+| Use real memory in the password demo | Set `MEMORY_PROVIDER=hindsight`, `HINDSIGHT_URL=https://api.hindsight.ai` and `HINDSIGHT_API_KEY`. |
 | Sign in with GitHub | Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `GITHUB_WORKSPACE_SIGNUP=true` to enable [personal workspaces](docs/security.md#github-workspaces). Alternatively, leave signup off and set `LOCAL_GITHUB_ID` for one local GitHub account. Use the local password for the seed. |
 | Publish GitHub issues | Set `GITHUB_REPOSITORY=owner/repo` to an approved sandbox. For the seed, set `GITHUB_ORGANIZATION_ID=10000000-0000-4000-8000-000000000002`. Use `GITHUB_TOKEN` or `GITHUB_USE_CLI=true` with a signed-in local GitHub CLI. See [GitHub permissions](docs/github-integration.md). |
 
@@ -96,7 +100,7 @@ Supabase dashboard access and ClientLoop membership are separate. To join a runn
 
 1. Use the team's existing project. Follow [Supabase setup](docs/deployment.md#supabase) for outstanding migrations. Keep demo seeds and automated tests on local databases.
 2. Enable [GitHub sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-github) using the callback URL shown by Supabase. Allow the [frontend redirect](https://supabase.com/docs/guides/auth/redirect-urls) including its trailing slash. For a local rehearsal use `http://127.0.0.1:5173/`.
-3. In the API environment set `APP_MODE=supabase` and `MEMORY_PROVIDER=hindsight`. Get `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from [Connect](https://supabase.com/docs/guides/api/api-keys). Use the restricted `clientloop_app` TLS connection for `DATABASE_URL`. Set `ALLOWED_ORIGIN` to the frontend origin without a trailing slash. Add the Hindsight and Groq settings above. Leave `LOCAL_PASSWORD` and `LOCAL_GITHUB_ID` unset.
+3. In the API environment set `APP_MODE=supabase` and `MEMORY_PROVIDER=hindsight`. Get `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from [Connect](https://supabase.com/docs/guides/api/api-keys). Use the restricted `clientloop_app` TLS connection for `DATABASE_URL`. Set `ALLOWED_ORIGIN` to the frontend origin without a trailing slash. Configure `WORKSPACE_ENCRYPTION_KEY`. Leave `LOCAL_PASSWORD` and `LOCAL_GITHUB_ID` unset.
 4. Run one API process per shared database. To test on one machine, run only the Uvicorn command from step 2 of local setup, then start the web app in step 3. The Docker API uses local mode.
 5. If the project has no workspace yet, sign in and run the [first admin SQL](docs/deployment.md#supabase) once. Add everyone else to that same workspace.
 

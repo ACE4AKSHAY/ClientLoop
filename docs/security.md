@@ -6,7 +6,7 @@ Supabase sign-in is checked through the project's Auth user endpoint. Client-pro
 
 Admin operations include changing integration destinations, managing developer availability, verifying fixes, recording customer confirmation, setting memory policy, deleting memory and approving publication. The backend binds the GitHub destination to one workspace. Agents cannot approve a draft, change policy or execute tools. The first version limits sign-in and API traffic in process. Hosted deployments need platform request limits and appropriate operational monitoring.
 
-Feedback is untrusted. The original stays in the database. Provider prompts remove common emails, phone numbers and credential patterns. This filter is incomplete. Use synthetic data for the hackathon. Do not paste confidential messages. Generated drafts may contain client details and Markdown. Review every line before publication. Secrets belong in server environment variables. No management key is required in the browser.
+Feedback is untrusted. The original stays in the database. Provider prompts remove common emails, phone numbers and credential patterns. This filter is incomplete. Use synthetic data for the hackathon. Do not paste confidential messages. Generated drafts may contain client details and Markdown. Review every line before publication. Operators keep deployment secrets on the server. Workspace admins submit their own provider credentials only through Integrations.
 
 Deleting a memory removes its provider document and provenance row. It does not erase original feedback, old run snapshots, records already posted on GitHub or backups. Expired items are excluded from new decisions. Pending delivery and manual deletions should be reviewed by an operator. Hindsight, Groq, Supabase and GitHub have independent data policies.
 
@@ -17,6 +17,16 @@ Use separate production credentials, replace any key previously shared in a scre
 The API bounds request data before parsing, including streaming bodies. The local server uses the socket address. Configure TRUSTED_PROXY_HOPS only behind a trusted ingress that appends a verified client address, counting from the right. The Render example assumes one such hop and disables Uvicorn header rewriting. Verify with two clients before hosting and adjust the hop count to the actual proxy chain. Use one API process per database for interrupted-run recovery.
 
 ## GitHub workspaces
+
+### Provider credentials
+
+Only a signed-in workspace admin can manage keys. A local password session cannot change them. The browser sends a new key in the request body, clears the input and never receives the key back. ClientLoop does not persist keys in browser storage. The save action checks format and supported providers without making a billable request. Provider tokens go only to fixed API hosts.
+
+The backend uses [Fernet authenticated encryption](https://cryptography.io/en/latest/fernet/) with the [server encryption key](deployment.md#workspace-key-storage). The protected payload includes the workspace, service and provider. The server checks this binding on every decryption. A database backup alone does not contain that encryption key. Anyone controlling the running API and its secrets can use the credentials. Treat the operator as trusted. Do not log bodies, raw validation errors or provider authorization headers.
+
+Application users cannot read the private table directly. The restricted API role uses [row-level policies](https://supabase.com/docs/guides/database/postgres/row-level-security) for membership reads and admin writes. Only key status, model names and permissions are returned. The audit records who saved or removed a key and when. Remove a compromised key in the provider dashboard as well as ClientLoop.
+
+### Sign-in policy
 
 Configure the GitHub provider as in [deployment](deployment.md). Use the Supabase callback and exactly `http://127.0.0.1:5173/` for the local return address. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the ignored .env. Restart the API. Complete [PKCE sign-in](https://supabase.com/docs/guides/auth/sessions/pkce-flow) in the same tab. Only the requested path is restored, without query or fragment.
 
@@ -29,4 +39,4 @@ Configure the GitHub provider as in [deployment](deployment.md). Use the Supabas
 
 The API validates sessions with Supabase Auth and checks the server-returned [GitHub identity](https://supabase.com/docs/guides/auth/identities). The Supabase user UUID determines membership. A display name or email cannot select an organization or grant a role. The local database and a hosted database have independent memberships. Each database allows one workspace per subject. Provision teammates before they use self-service.
 
-Keep the OAuth client secret in Supabase. Sign-in never connects a repository. Each workspace has separate records and memory banks. The API's Hindsight and Groq accounts are shared, and regular workspaces have no individual spending limit. Review provider quotas before opening signup publicly.
+Keep the OAuth client secret in Supabase. Sign-in never connects a repository. Each workspace has separate records and memory banks. Personal workspaces use their own [provider credentials](provider-keys.md). The operator can set defaults for the password demo and pre-provisioned teams. Members share their workspace's provider usage. Review provider quotas because the app has no per-user spending cap.

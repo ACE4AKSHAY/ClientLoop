@@ -6,9 +6,9 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from app.agents.extraction.service import minimize
-from app.core.config import cfg
 from app.memory.hindsight.client import Hindsight
 from app.repositories.db import audit, lock_active_run, one, session
+from app.services.providers import credential
 
 
 def destination(db, config, m):
@@ -69,9 +69,13 @@ def stage_promise(db, feedback, promise, metadata):
     return stage(db, feedback, "promise", promise["id"], text, metadata, promise["entered_at"])
 
 
-def pending(db, actor, cid, status, run_id, manual, ids=None):
+def pending(db, actor, cid, status, run_id, resolution_id, manual, ids=None):
+    feedback_id = None
     if run_id is not None:
-        lock_active_run(db, run_id)
+        run = lock_active_run(db, run_id)
+        if run["actor_id"] != actor.id or not run["memory_mode"]:
+            raise HTTPException(403, "This analysis cannot deliver memory.")
+        feedback_id = run["feedback_id"]
     elif actor.role != "admin":
         raise HTTPException(403, "Workspace admin required.")
     config = settings(db, cid, writing=True)
@@ -79,22 +83,32 @@ def pending(db, actor, cid, status, run_id, manual, ids=None):
         if manual:
             raise HTTPException(409, "Memory disabled for this client.")
         return config, []
+    # Apply the same scope before reserving a batch and again before delivery.
     docs = db.execute(
         """select * from memories where client_id=%s and status<>%s and status<>'retained'
         and created_at > now()-make_interval(days=>%s)
+        and (%s or (category='resolution' and source_id=%s)
+             or (feedback_id=%s and category in ('feedback','preference','requirement','decision','promise')
+                 and not (metadata @> '{"reviewed":true}')))
         and (%s::uuid[] is null or (id=any(%s::uuid[]) and may_be_remote))
         order by occurred_at,id limit 10 for update skip locked""",
-        (cid, status, config["retention_days"], ids, ids),
+        (cid, status, config["retention_days"], manual, resolution_id, feedback_id, ids, ids),
     ).fetchall()
     return config, docs
 
 
-def sync(subject, cid, *, run_id=None, manual=False):
-    status = "retained" if cfg.memory_provider == "hindsight" else "local"
+def sync(subject, cid, *, run_id=None, resolution_id=None, manual=False):
+    """Only an explicit manual sync can select the entire client backlog."""
+    if sum((run_id is not None, resolution_id is not None, manual)) != 1:
+        raise ValueError("Choose exactly one delivery source.")
     ids = None
-    if status == "retained":
-        with session(subject) as (db, a):
-            _, docs = pending(db, a, cid, status, run_id, manual)
+    with session(subject) as (db, a):
+        account = credential(db, "memory")
+        status = "retained" if account.memory_mode == "hindsight" else "local"
+        if status == "retained":
+            if manual and account.managed:
+                account.reveal()
+            _, docs = pending(db, a, cid, status, run_id, resolution_id, manual)
             ids = [d["id"] for d in docs]
             if ids:
                 db.execute(
@@ -102,29 +116,31 @@ def sync(subject, cid, *, run_id=None, manual=False):
                 )
     # The marker survives a crash. Re-check policy, scope and existence before sending.
     with session(subject) as (db, a):
-        config, docs = pending(db, a, cid, status, run_id, manual, ids)
+        if credential(db, "memory") != account:
+            raise HTTPException(409, "Memory settings changed. Retry sync.")
+        config, docs = pending(db, a, cid, status, run_id, resolution_id, manual, ids)
         if manual:
             audit(db, a, "synced", "client", cid)
-        return deliver(db, config, docs, status)
+        return deliver(db, config, docs, status, account)
 
 
-def deliver(db, config, docs, status):
+def deliver(db, config, docs, status, account):
     failed = 0
     for m in docs:
         try:
             if status == "retained":
-                remote = Hindsight(destination(db, config, m))
+                remote = Hindsight(destination(db, config, m), account=account)
                 remote.retain(m)
             db.execute(
                 "update memories set status=%s,last_error=null where id=%s", (status, m["id"])
             )
-        except (httpx.HTTPError, ValueError, RuntimeError) as e:
+        except (httpx.HTTPError, HTTPException, ValueError, RuntimeError) as e:
             db.execute(
                 "update memories set status='failed',last_error=%s where id=%s",
                 (type(e).__name__, m["id"]),
             )
             failed += 1
-    return {"provider": cfg.memory_provider, "saved": len(docs) - failed, "failed": failed}
+    return {"provider": account.memory_mode, "saved": len(docs) - failed, "failed": failed}
 
 
 def recall(db, cid, project, query, exclude=None, reflect=False, *, as_of=None):
@@ -159,7 +175,8 @@ def shared(db, query):
 
 
 def search(db, base, args, bank, project, query, reflect):
-    if cfg.memory_provider == "local":
+    account = credential(db, "memory")
+    if account.memory_mode == "local":
         if reflect:
             raise HTTPException(409, "Reflection requires Hindsight.")
         rows = db.execute(
@@ -170,7 +187,7 @@ def search(db, base, args, bank, project, query, reflect):
         return docs[:8], None
     if not db.execute(base + " and m.status='retained' limit 1", args).fetchone():
         return [], None
-    provider = Hindsight(bank)
+    provider = Hindsight(bank, account=account)
     facts, answer = provider.query(project, query, reflect)
     refs = []
     for fact in facts:
@@ -195,5 +212,5 @@ def forget(db, cid, mid):
     c = settings(db, cid)
     row = one(db, "select * from memories where client_id=%s and id=%s for update", cid, mid)
     if row["may_be_remote"] or row["status"] == "retained":
-        Hindsight(destination(db, c, row)).remove(mid)
+        Hindsight(destination(db, c, row), account=credential(db, "memory")).remove(mid)
     db.execute("delete from memories where id=%s", (mid,))

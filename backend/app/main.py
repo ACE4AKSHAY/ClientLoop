@@ -67,6 +67,8 @@ async def limits(request: Request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
+    if request.url.path.startswith("/api/v1/integrations/keys/"):
+        return JSONResponse({"detail": "Check the provider and API key."}, 422)
     return JSONResponse(
         {"detail": "Check " + ", ".join(str(e["loc"][-1]) for e in exc.errors()) + "."}, 422
     )

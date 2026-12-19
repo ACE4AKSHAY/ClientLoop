@@ -5,13 +5,16 @@ import time
 import httpx
 
 from app.core.config import cfg
+from app.services.providers import HINDSIGHT_CLOUD
 
 
 class Hindsight:
-    def __init__(self, bank):
-        if not cfg.hindsight_api_key:
+    def __init__(self, bank, *, account=None):
+        self._key = account.reveal() if account else cfg.hindsight_api_key
+        if not self._key:
             raise RuntimeError("Hindsight key missing")
-        self.url = cfg.hindsight_url.rstrip("/") + "/v1/default/banks/" + bank
+        url = HINDSIGHT_CLOUD if account and account.managed else cfg.hindsight_url
+        self.url = url.rstrip("/") + "/v1/default/banks/" + bank
 
     def call(self, path, payload=None, method="POST"):
         for attempt in range(2):
@@ -21,7 +24,7 @@ class Hindsight:
                     self.url + path,
                     json=payload,
                     timeout=50,
-                    headers={"Authorization": "Bearer " + cfg.hindsight_api_key},
+                    headers={"Authorization": "Bearer " + self._key},
                 )
                 if method == "DELETE" and r.status_code == 404:
                     return {}

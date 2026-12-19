@@ -29,6 +29,11 @@ export default function Overview() {
           <Link className="btn" to="/clients">
             Add your first client <ArrowRight />
           </Link>
+          {settings?.providers?.editable && (
+            <Link className="btn" to="/integrations">
+              Manage API keys <ArrowRight />
+            </Link>
+          )}
         </div>
       </>
     );

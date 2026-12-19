@@ -15,6 +15,11 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 | Commitments | GET or POST /promises, PATCH /promises/{id} |
 | GitHub | POST /integrations/github/connect, GET /integrations/github/status, DELETE /integrations/github |
 | Workspace | GET or PATCH /settings, GET /audit-logs |
+| Provider keys | PUT or DELETE /integrations/keys/{slot} |
+
+For `slot=ai`, send a JSON object with `provider` set to `groq`, `openai` or `openrouter` and `key` set to the provider credential. For `slot=memory` use `provider=hindsight`. PUT replaces the selected slot. DELETE takes no body. The authenticated admin's workspace is implicit. The password demo and non-admins receive 403. Invalid input returns 422. Missing encryption configuration returns 503 on save. Successful responses contain only `saved` or `removed` set to true.
+
+Read `settings.providers` from the workspace response or `providers` on GET /settings for `editable`, `storage_ready`, `ai`, `models`, `ai_source` and `memory_source`. Each source is `workspace`, `server` or `missing`. A saved credential has not necessarily been accepted by the provider. See [workspace API keys](provider-keys.md).
 
 GET /workspace returns the signed-in member, workspace settings, clients, projects, developers, feedback, ticket summaries, promises and recent agent-runs. The dashboard uses one request and a single scoped connection. Open /tickets/{id} for the full issue, preview and model output. The individual endpoints remain available.
 
@@ -56,4 +61,4 @@ Approval requires the preview returned by GET /tickets/{id}. Example body for an
 
 An interrupted job is marked failed on the next workspace run list, status check or retry after a single-process API restart. A fresh run reuses existing drafts by source. Publication always requires an independent action.
 
-Admin notes require feedback_id, category, content and reviewed=true. Use a verbatim preference, requirement or decision from that feedback. For category shared, supply a verified resolution_id for the same message and a generalized technical lesson. Call memory/sync to deliver staged documents. The recall body accepts project_id, query and optional reflect or shared. Shared lessons use a separate bank and cannot be reflected.
+Admin notes require feedback_id, category, content and reviewed=true. Use a verbatim preference, requirement or decision from that feedback. For category shared, supply a verified resolution_id for the same message and a generalized technical lesson. An admin must call memory/sync to deliver reviewed notes. Processing feedback, comparing runs and verifying fixes leave them staged. See [delivery rules](memory-architecture.md#sync-and-deletion). The recall body accepts project_id, query and optional reflect or shared. Shared lessons use a separate bank and cannot be reflected.

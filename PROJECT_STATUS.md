@@ -2,13 +2,19 @@
 
 ## Current handoff
 
+Before restarting workers on an older database, apply all outstanding migrations through `20261219172609_workspace_provider_credentials.sql`. Keep access to the original Hindsight project for [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
+
+On `feature/workspace-provider-keys`, GitHub workspace admins manage Groq, OpenAI or OpenRouter for extraction and Hindsight Cloud for memory from [Integrations](docs/provider-keys.md). Credentials are encrypted per workspace. Personal workspaces never inherit server keys. The guest snapshot remains offline. Operators must provide a stable backend-only `WORKSPACE_ENCRYPTION_KEY` and explicitly enable personal signup for new accounts. See [deployment and upgrades](docs/deployment.md).
+
+The integrated local run passed migrations, seed, Ruff, 59 backend tests, 11 decision cases, four frontend tests, the production build and nine Chrome scenarios. The new checks used disposable PostgreSQL, simulated GitHub identities and simulated provider responses. They cover key isolation, save, replace, removal, provider selection, and the guest preview with API requests blocked. Live provider authorization, hosted redirects and deployment still need an operator check.
+
 On `fix/guest-demo-auth-reuse`, entering sign-in three times in one tab reuses one Supabase client and checks the session each time. The regression test reproduced three clients before the change. With the fix, Ruff, 48 backend tests, 11 decision cases, four frontend tests, the production build and eight Chrome scenarios passed. The second-account instructions now distinguish first-time users from existing members.
 
 A local test used disposable PostgreSQL, simulated sign-in and extraction, and local memory. The GitHub CLI read the real repository, collaborators and labels. ClientLoop generated a draft with a confirmed public destination. Another workspace could neither access the connection nor read the ticket. The test stopped at preview. It did not publish an issue or exercise live AI providers.
 
 **Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
 
-GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting.
+GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Keep signup off for invitation-only hosting.
 
 On the branch based on upstream main, Ruff, 48 backend tests, 11 decision cases, three frontend tests, the production build and eight browser tests passed. The suite simulates Supabase Auth and uses a disposable PostgreSQL database to test two accounts, concurrent sign-ins, existing team roles and demo isolation.
 
@@ -67,3 +73,9 @@ Baseline 1e60b91. Track work on develop. The teammate's main branch is the upstr
 * Durable delivery • Committed remote delivery markers before provider calls, staged verified fixes under a policy lock and prevented recovered workers from making stale writes. Added crash, policy and stale-worker regressions. Ruff and 42 Python tests passed on disposable PostgreSQL. No schema changes.
 
 * Review controls • Bound the internal, public and private audiences, rechecked the reservation under lock before dispatch, added an upgrade procedure for legacy tickets and kept the verified publisher lookup mandatory. Fixed route recovery, stale refresh responses, saved draft text and failed approval messages. Local verification passed 42 Python tests, Ruff, 11 rule cases, 3 Vitest tests, 6 Chrome scenarios including live Groq and the production build. A rolled-back database rehearsal verified legacy marker recovery. No new GitHub issue, database migration or deployment.
+
+* `fix/legacy-memory-deletion` • Migration 20261217123500 protects pending and local records that early workers may already have sent to Hindsight. A disposable PostgreSQL upgrade preserved five pending and two local records. Rerunning the migrator left a new local record unflagged. Ruff, 44 backend tests and 11 rule cases passed. The deletion tests used a simulated provider. No live migration or deployment.
+
+* `fix/scoped-memory-delivery` • Analysis and comparison deliver only eligible documents for their feedback. Verification delivers its own fix. Reviewed notes wait for admin Sync. Ruff, 47 backend tests, 11 rule cases, three Vitest tests, the web build and six Chrome scenarios passed locally. Provider calls were simulated. No deployment.
+
+* PR #2 rollback follow-up • Documented how to keep staged notes private during an API rollback. On the upgraded disposable database, API `7eb32ff` failed four of the six [rollback checks](docs/testing.md#api-rollback-checks). The scoped API passed all six. No live services changed.

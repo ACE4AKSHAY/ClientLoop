@@ -18,3 +18,5 @@ class RunState(TypedDict, total=False):
     retention: dict
     model_ms: int
     provider: str
+    model: str
+    ai_provider: str
