@@ -3,9 +3,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
+from app.core.config import cfg
 from app.repositories.db import one, session
 from app.schemas.intake import Form
 from app.security.auth import identity, work_scope
+from app.security.judging import reserve_action
 from app.workflows.graphs.triage import run
 
 router = APIRouter()
@@ -33,11 +35,15 @@ def process(fid: UUID, data: Options, tasks: BackgroundTasks, subject: UUID = De
     with session(subject) as (db, a):
         policy = one(
             db,
-            "select m.enabled from memory_settings m join feedback f on f.client_id=m.client_id where f.id=%s",
+            "select m.enabled, f.source from memory_settings m join feedback f on f.client_id=m.client_id where f.id=%s",
             fid,
         )
         if data.compare and (not data.memory or not policy["enabled"]):
             raise HTTPException(409, "Enable client memory to compare runs.")
+        if cfg.judge_organization_id:
+            if not data.compare or policy["source"] != "synthetic":
+                raise HTTPException(403, "Use Compare memory on a synthetic report.")
+            reserve_action(db, a)
         mode = data.memory and policy["enabled"]
         recover(db)
         row = one(

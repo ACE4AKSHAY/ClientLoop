@@ -8,9 +8,10 @@ from pydantic import Field
 from app.agents.extraction.service import minimize
 from app.core.config import cfg
 from app.memory import service
-from app.repositories.db import audit, one
+from app.repositories.db import audit, one, session
 from app.schemas.intake import Form
 from app.security.auth import admin, identity, work_scope
+from app.security.judging import reserve_action
 
 router = APIRouter(prefix="/clients/{cid}/memory")
 
@@ -110,7 +111,19 @@ def update(cid: UUID, data: Policy, state=Depends(admin)):
 
 
 @router.post("/recall")
-def recall(cid: UUID, data: Query, state=work_scope):
+def recall(cid: UUID, data: Query, subject: UUID = Depends(identity)):
+    if cfg.judge_organization_id:
+        if data.reflect or data.shared:
+            raise HTTPException(403, "For judging, leave reflection and shared search off.")
+        # Commit before remote I/O so failures count and a slow query holds no quota lock.
+        with session(subject) as (db, actor):
+            one(db, "select id from projects where client_id=%s and id=%s", cid, data.project_id)
+            reserve_action(db, actor)
+    with session(subject) as state:
+        return retrieve(cid, data, state)
+
+
+def retrieve(cid, data, state):
     db, a = state
     try:
         if data.shared:

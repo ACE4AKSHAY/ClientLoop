@@ -1,12 +1,16 @@
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
+from pydantic import AwareDatetime, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Config(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=Path(__file__).resolve().parents[3] / ".env", extra="ignore"
+        env_file=Path(__file__).resolve().parents[3] / ".env",
+        extra="ignore",
+        hide_input_in_errors=True,
     )
     app_mode: Literal["local", "supabase"] = "supabase"
     database_url: str
@@ -25,6 +29,21 @@ class Config(BaseSettings):
     github_token: str = ""
     github_use_cli: bool = False
     trusted_proxy_hops: int = 0
+    judge_organization_id: UUID | None = None
+    judge_access_until: AwareDatetime | None = None
+    judge_action_limit: int = Field(default=20, ge=1, le=500)
+
+    @model_validator(mode="after")
+    def validate_judging(self):
+        if not any(field.startswith("judge_") for field in self.model_fields_set):
+            return self
+        if not self.judge_organization_id or not self.judge_access_until:
+            raise ValueError("Set both JUDGE_ORGANIZATION_ID and JUDGE_ACCESS_UNTIL.")
+        if self.app_mode != "supabase" or self.memory_provider != "hindsight":
+            raise ValueError("Judge access requires Supabase and Hindsight.")
+        if not self.groq_api_key.strip() or not self.hindsight_api_key.strip():
+            raise ValueError("Configure both AI providers on the judge server.")
+        return self
 
 
 cfg = Config()

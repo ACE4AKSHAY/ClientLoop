@@ -38,6 +38,18 @@ def session(subject: UUID):
             raise HTTPException(403, "Ask a workspace admin to add your account.")
         actor = Actor(**row)
         db.execute("select set_config('clientloop.org',%s,true)", (str(actor.organization_id),))
+        if cfg.app_mode == "supabase" and (cfg.judge_organization_id or actor.role == "member"):
+            # A judge invite must never become an ordinary editor on a different API instance.
+            fixture = one(db, "select settings->>'fixture' as name from organizations")["name"]
+            if cfg.judge_organization_id:
+                if (
+                    actor.organization_id != cfg.judge_organization_id
+                    or actor.role != "member"
+                    or fixture != "cedar-judge-v1"
+                ):
+                    raise HTTPException(403, "This demo is limited to invited judges.")
+            elif fixture == "cedar-judge-v1":
+                raise HTTPException(403, "Use the judging site during the review window.")
         yield db, actor
 
 

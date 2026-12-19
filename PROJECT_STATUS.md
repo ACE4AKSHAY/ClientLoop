@@ -2,6 +2,10 @@
 
 ## Current handoff
 
+The optional [judge API](docs/judge-access.md) restricts a dedicated Supabase instance of the backend to invited members, a deadline and a shared action limit. The regular local workflow stays available. No new schema migration is required beyond the four existing migrations. The hosted database has a separate synthetic Cedar workspace with six reports and eight retained documents. A live run used three earlier reports, two verified fixtures, a preference and a promise. No real judge was invited, no GitHub issue was published, and no site was deployed in this rehearsal.
+
+Validation included Ruff, 56 backend tests, 11 decision cases, three frontend tests, the web build and six Chrome scenarios. In-process checks against the hosted database confirmed health, rejection of unsigned requests and disabled local login. Judge authorization and concurrent budget tests used simulated auth responses on a disposable database. Test the real OAuth callback and an invited account on the final HTTPS site before sending the link.
+
 The hosted database rehearsal reproduced a Groq response missing the required decisions array. The extraction fix keeps strict parsing, prompts for empty arrays and retries only that class of HTTP 400 once. All 13 contract cases and Ruff passed. The next live comparison completed with seven eligible sources and a medium-to-high priority change.
 
 Before restarting workers on an older database, apply all outstanding migrations through 20261217123500. See [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).

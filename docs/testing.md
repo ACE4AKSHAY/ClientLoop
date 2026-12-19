@@ -27,6 +27,8 @@ The Backend workflow also runs a Docker Compose smoke test on a fresh GitHub run
 
 ## Current test set
 
+Run `python -m pytest -q tests/test_judging.py tests/test_contracts.py` from the backend on the disposable database for the judge access and extraction checks. They cover fixture repeatability, missing configuration, membership isolation, expiry, disallowed writes, comparison and recall quotas, a failed provider call, simultaneous reservations for the last action, and the bounded Groq schema retry. The normal browser tests use a separate local workspace. Follow the [hosted rehearsal](judge-access.md#4-rehearse-and-close) for real GitHub sign-in after deployment.
+
 The legacy deletion test replays the upgrade SQL inside a rolled-back transaction. For both pending and local records it checks that missing Hindsight credentials leave the ledger intact, a retry removes the original document before resync, and a new local note can still be deleted offline.
 
 The delivery tests run both analysis and comparison as a workspace member. A simulated Hindsight client receives only the current report. An unrelated report and a shared lesson stay pending without a delivery flag until an administrator syncs. Separate tests cover verification while a lesson is staged, a reviewed quote during reanalysis and disabled memory between selection and delivery.

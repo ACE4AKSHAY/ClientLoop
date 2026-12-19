@@ -1,9 +1,18 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.v1.endpoints import github, intake, memory, outcomes, runs, settings
+from app.core.config import cfg
 from app.security.auth import work_scope
 
-router = APIRouter()
+
+def judge_permissions(request: Request):
+    if not cfg.judge_organization_id or request.method == "GET":
+        return
+    if request.method != "POST" or request.scope["endpoint"] not in (runs.process, memory.recall):
+        raise HTTPException(403, "Judges can compare reports and retrieve evidence only.")
+
+
+router = APIRouter(dependencies=[Depends(judge_permissions)])
 router.include_router(intake.router)
 router.include_router(memory.router)
 router.include_router(runs.router)

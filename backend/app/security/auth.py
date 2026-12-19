@@ -1,5 +1,6 @@
 import secrets
 import time
+from datetime import UTC, datetime
 from threading import Lock
 from uuid import UUID
 
@@ -47,6 +48,8 @@ def logout(creds: HTTPAuthorizationCredentials = Depends(bearer)):
 def identity(creds: HTTPAuthorizationCredentials = Depends(bearer)) -> UUID:
     if not creds:
         raise HTTPException(401, "Please sign in.")
+    if cfg.judge_access_until and datetime.now(UTC) >= cfg.judge_access_until:
+        raise HTTPException(403, "The judging window has closed.")
     token = creds.credentials
     if cfg.app_mode == "local" and _sessions.get(token, 0) > time.time():
         return LOCAL_SUBJECT

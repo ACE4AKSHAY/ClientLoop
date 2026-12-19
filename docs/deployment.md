@@ -1,5 +1,7 @@
 # Hosted deployment
 
+For the invitation-only review, use the [judge API handoff](judge-access.md). It uses the normal GitHub sign-in and a separate synthetic workspace with a deadline and a shared action limit.
+
 ## Supabase
 
 1. For an upgrade, stop old API workers and run the [legacy publication check](github-integration.md#upgrading-early-development-builds) before changing the schema. Apply outstanding files in database/migrations once in order, through 20261217123500_legacy_memory_deletion.sql, before starting the API. Check access to the original Hindsight project before deleting any [pre-upgrade memory](memory-architecture.md#sync-and-deletion). Keep clientloop private and check row policies. Never use the migration role to run the API.
