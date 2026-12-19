@@ -2,13 +2,13 @@
 
 ## Current handoff
 
-The local `feature/guest-demo` branch includes `feature/github-workspaces`. **Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
+**Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
 
-Ruff, 62 backend tests, 11 decision fixtures, three frontend tests, the production build and eight Chrome scenarios passed. The local upgrade preserved eight feedback reports, ten memories and sixteen runs. A separate PostgreSQL instance with test equivalents of the Supabase roles passed the CLI security advisor check. Chrome confirmed the guest view and saved comparison on the running local app. The new GitHub flow used simulated OAuth responses in tests. No deployment or hosted migration took place.
+GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting. The judging service always checks invitations.
 
-On `feature/github-workspaces`, GitHub sign-in now opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). The local password still opens the seeded demo. Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting. The judging service always checks invitations.
+Chrome completed two real GitHub sign-ins through Supabase against the local app. The first opened an empty personal workspace. After sign-out, the guest comparison showed medium priority with memory off and high with memory on. The second sign-in returned the same workspace ID and admin role. PostgreSQL showed one personal workspace and the separate seeded workspace with all three clients and eight reports. A second live account and hosted redirects remain untested.
 
-The new tests cover two GitHub identities, simultaneous first sign-ins, membership preservation, local demo isolation and restricted database writes. Supabase Auth responses were simulated. A fresh live GitHub callback on this version still needs a signed-in user. No hosted changes were made.
+Ruff, 62 backend tests, 11 decision fixtures, three frontend tests, the production build and eight Chrome scenarios passed. Automated tests use simulated Supabase identities to check two accounts, concurrent sign-ins, existing roles and restricted writes. The local upgrade preserved eight feedback reports, ten memories and sixteen runs. A separate PostgreSQL instance with test equivalents of the Supabase roles passed the CLI security advisor check. No deployment or hosted migration took place.
 
 The optional [judge API](docs/judge-access.md) restricts a dedicated Supabase instance of the backend to invited members, a deadline and a shared action limit. The regular local workflow stays available. The hosted database rehearsal used the earlier four migrations and a separate synthetic Cedar workspace with six reports and eight retained documents. A live run used three earlier reports, two verified fixtures, a preference and a promise. No real judge was invited, no GitHub issue was published, and no site was deployed in this rehearsal.
 
@@ -18,7 +18,7 @@ The hosted database rehearsal reproduced a Groq response missing the required de
 
 Before restarting workers on an older database, apply all outstanding migrations through 20261217123500. See [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
 
-The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode requires explicit workspace membership. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
+The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode defaults to invitation-only access. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
 
 The local acceptance run covers two real GitHub issues, one real assignment and later use of both verified synthetic fixes. The team still needs to choose licensing terms. Provider cleanup is manual. Production-scale jobs and broad accuracy studies remain outside the verified demo. For a file-by-file change list use `git diff --name-status 1e60b91...HEAD`. Use `git log --first-parent --oneline` to inspect the branch merges.
 
