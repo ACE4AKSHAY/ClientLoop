@@ -9,6 +9,7 @@ import {
   date,
 } from "../../components/common";
 import { useWorkspace, useRecord } from "../../hooks/workspace";
+import ProviderKeys from "./ProviderKeys";
 export function Integrations() {
   const { settings: s, me, api, busy, act } = useWorkspace();
   const { item: g, error } = useRecord("integrations/github/status");
@@ -16,6 +17,7 @@ export function Integrations() {
   return (
     <>
       <Header title="Integrations" />
+      {s.providers?.editable && <ProviderKeys />}
       <article className="panel">
         <div className="row">
           <h2>GitHub</h2>
@@ -78,7 +80,16 @@ export function Integrations() {
                   ? "Configured"
                   : "Key required",
             ],
-            ["Groq", s.groq_configured ? s.model : "Key required"],
+            [
+              "AI extraction",
+              s.providers
+                ? s.providers.ai_source === "missing"
+                  ? "Key required"
+                  : s.model
+                : s.groq_configured
+                  ? s.model
+                  : "Key required",
+            ],
             [
               "Supabase",
               s.auth === "supabase"
