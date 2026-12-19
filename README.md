@@ -4,6 +4,10 @@ ClientLoop turns a client report into a reviewable engineering ticket. It recall
 
 ## Try the core demo
 
+**Just looking?** Choose **Explore demo** or open [the local read-only demo](http://127.0.0.1:5173/demo). It works with only the web app running. Inspect the Cedar reports, compare saved recommendations and filter seven evidence records without signing in. It uses a fixed synthetic example and makes no calls to the API or AI providers.
+
+For a fresh live run, use the local password and the seeded database with provider keys configured.
+
 1. Open **Memory explorer** and select **Cedar & Co**. On a fresh seed, choose **Sync pending** and check that the source records show **Retained**.
 2. Open **Compare memory**. Choose the report beginning “Dashboard loads slowly again” and select **Run comparison**.
 3. Inspect the two decisions, expand the draft previews and follow the evidence back to its source. The demo includes two earlier dashboard complaints and Rahul’s verified index fix.

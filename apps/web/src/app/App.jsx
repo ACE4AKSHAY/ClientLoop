@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   api,
   start,
@@ -72,21 +72,20 @@ export default function App() {
       setBusy(false);
     }
   }
-  if (!auth) return <Pending error={error} />;
-  if (!auth.authenticated)
+  if (!auth && !error) return <Pending />;
+  if (!auth?.authenticated)
     return (
       <main className="signin">
         <div>
           <Brand />
           <h1>Sign in</h1>
           {error && <p role="alert">{error}</p>}
-          {auth.githubSignup && (
+          {auth?.githubSignup && (
             <p className="signin-hint">
               GitHub opens your workspace or creates one on your first visit.
-              {auth.mode === "local" && " The demo password opens the sample workspace."}
             </p>
           )}
-          {auth.github && (
+          {auth?.github && (
             <button
               disabled={busy}
               className="primary github-login"
@@ -104,7 +103,11 @@ export default function App() {
               Continue with GitHub
             </button>
           )}
-          {auth.mode === "local" && (
+          <Link to="/demo" className="btn demo-link">
+            Explore demo
+          </Link>
+          <p className="demo-caption">Read-only sample · No sign-in required</p>
+          {auth?.mode === "local" && (
             <form
               onSubmit={async (e) => {
                 e.preventDefault();

@@ -2,6 +2,10 @@
 
 ## Current handoff
 
+The local `feature/guest-demo` branch includes `feature/github-workspaces`. **Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
+
+Ruff, 62 backend tests, 11 decision fixtures, three frontend tests, the production build and eight Chrome scenarios passed. The local upgrade preserved eight feedback reports, ten memories and sixteen runs. A separate PostgreSQL instance with test equivalents of the Supabase roles passed the CLI security advisor check. Chrome confirmed the guest view and saved comparison on the running local app. The new GitHub flow used simulated OAuth responses in tests. No deployment or hosted migration took place.
+
 On `feature/github-workspaces`, GitHub sign-in now opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). The local password still opens the seeded demo. Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting. The judging service always checks invitations.
 
 The new tests cover two GitHub identities, simultaneous first sign-ins, membership preservation, local demo isolation and restricted database writes. Supabase Auth responses were simulated. A fresh live GitHub callback on this version still needs a signed-in user. No hosted changes were made.
