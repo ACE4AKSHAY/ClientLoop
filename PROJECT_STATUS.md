@@ -2,7 +2,11 @@
 
 ## Current handoff
 
-The optional [judge API](docs/judge-access.md) restricts a dedicated Supabase instance of the backend to invited members, a deadline and a shared action limit. The regular local workflow stays available. No new schema migration is required beyond the four existing migrations. The hosted database has a separate synthetic Cedar workspace with six reports and eight retained documents. A live run used three earlier reports, two verified fixtures, a preference and a promise. No real judge was invited, no GitHub issue was published, and no site was deployed in this rehearsal.
+On `feature/github-workspaces`, GitHub sign-in now opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). The local password still opens the seeded demo. Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting. The judging service always checks invitations.
+
+The new tests cover two GitHub identities, simultaneous first sign-ins, membership preservation, local demo isolation and restricted database writes. Supabase Auth responses were simulated. A fresh live GitHub callback on this version still needs a signed-in user. No hosted changes were made.
+
+The optional [judge API](docs/judge-access.md) restricts a dedicated Supabase instance of the backend to invited members, a deadline and a shared action limit. The regular local workflow stays available. The hosted database rehearsal used the earlier four migrations and a separate synthetic Cedar workspace with six reports and eight retained documents. A live run used three earlier reports, two verified fixtures, a preference and a promise. No real judge was invited, no GitHub issue was published, and no site was deployed in this rehearsal.
 
 Validation included Ruff, 56 backend tests, 11 decision cases, three frontend tests, the web build and six Chrome scenarios. In-process checks against the hosted database confirmed health, rejection of unsigned requests and disabled local login. Judge authorization and concurrent budget tests used simulated auth responses on a disposable database. Test the real OAuth callback and an invited account on the final HTTPS site before sending the link.
 

@@ -16,6 +16,7 @@ class Config(BaseSettings):
     database_url: str
     local_password: str = ""
     local_github_id: str = ""
+    github_workspace_signup: bool = False
     allowed_origin: str = "http://127.0.0.1:5173"
     supabase_url: str = ""
     supabase_publishable_key: str = ""
@@ -33,6 +34,14 @@ class Config(BaseSettings):
     judge_access_until: AwareDatetime | None = None
     judge_action_limit: int = Field(default=20, ge=1, le=500)
 
+    @property
+    def signup_enabled(self) -> bool:
+        if self.judge_organization_id:
+            return False
+        return self.github_workspace_signup or (
+            self.app_mode == "local" and bool(self.local_github_id)
+        )
+
     @model_validator(mode="after")
     def validate_judging(self):
         if not any(field.startswith("judge_") for field in self.model_fields_set):
@@ -47,7 +56,7 @@ class Config(BaseSettings):
 
 
 cfg = Config()
-if (cfg.app_mode == "supabase" or cfg.local_github_id) and (
+if (cfg.app_mode == "supabase" or cfg.signup_enabled) and (
     not cfg.supabase_url.startswith("https://")
     or not cfg.supabase_publishable_key.startswith("sb_publishable_")
 ):
