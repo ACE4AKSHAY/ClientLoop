@@ -2,7 +2,7 @@
 
 ClientLoop turns a client report into a reviewable engineering ticket. It recalls relevant complaints and technically verified resolutions from Hindsight, checks those sources in PostgreSQL and explains its priority and developer recommendations. An administrator decides whether to publish to GitHub.
 
-[Local setup](#set-up-a-fresh-local-workspace) · [Keys](#which-keys-do-i-need) · [Shared Supabase workspace](#join-the-shared-supabase-workspace) · [Tests](#run-the-tests)
+[Personal deployment](docs/deployment.md#first-personal-release) · [Local setup](#set-up-a-fresh-local-workspace) · [Keys](#which-keys-do-i-need) · [Shared Supabase workspace](#join-the-shared-supabase-workspace) · [Tests](#run-the-tests)
 
 **Just looking?** Choose **Explore demo** or open [the local read-only demo](http://127.0.0.1:5173/demo). It works with only the web app running. Inspect the Cedar reports, compare saved recommendations and filter seven evidence records without signing in. It uses a fixed synthetic example and makes no calls to the API or AI providers.
 
@@ -21,7 +21,7 @@ Install Git, Python 3.12, Node.js 22.12+ and Docker with Compose. Start Docker, 
 On Windows, choose a folder that restricts access to your account. The generated `.env` inherits the folder's permissions.
 
 ~~~powershell
-git clone https://github.com/ranaprathap-codes/ClientLoop.git
+git clone https://github.com/ACE4AKSHAY/ClientLoop.git
 Set-Location ClientLoop
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -188,4 +188,4 @@ npm.cmd run e2e
 | [Testing](docs/testing.md), [security](docs/security.md) and [deployment](docs/deployment.md) | Test DB, live checks, operating limits and hosted setup |
 | [Original audit](docs/repository-audit.md) and [milestones](docs/product-requirements.md) | Reference projects, risks and acceptance gates |
 
-The public demo must only use synthetic data. Hosted sign-in requires a configured OAuth provider and an existing membership. See [license status](LICENSE) before redistributing.
+The public demo uses synthetic data. Hosted sign-in requires GitHub OAuth and either personal signup or an existing membership. See [license status](LICENSE) before redistributing.

@@ -2,6 +2,12 @@
 
 ## Current handoff
 
+The personal fork integrates upstream `acfa0d5` with the existing Groq retry and optional judge controls. Follow [first personal release](docs/deployment.md#first-personal-release). Personal signup and the dedicated judge API are mutually exclusive. The anonymous guest preview stays available.
+
+The hosted browser preflight for saving keys returned HTTP 400 before the fix. The configured origin now passes for PUT and DELETE. An unrelated origin is still rejected. A local rehearsal upgraded a four-migration database with an existing team, started the API in Supabase mode, opened a new personal workspace using a simulated identity and saved and removed both key types. No hosted schema changes or deployment were made.
+
+Local verification passed Ruff, 72 backend tests, 11 decision fixtures, four frontend tests, both web builds and nine Chrome scenarios. The hosted build rejected five incorrect API origins. Verify production OAuth redirects and live provider calls after hosting.
+
 Before restarting workers on an older database, apply all outstanding migrations through `20261219172609_workspace_provider_credentials.sql`. Keep access to the original Hindsight project for [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
 
 ### Earlier rehearsal on this fork

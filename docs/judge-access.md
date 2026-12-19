@@ -25,6 +25,7 @@ Follow [deployment](deployment.md) for the restricted TLS database connection, G
 
 ```dotenv
 APP_MODE=supabase
+GITHUB_WORKSPACE_SIGNUP=false
 DATABASE_URL=<restricted clientloop_app connection>
 SUPABASE_URL=<project URL>
 SUPABASE_PUBLISHABLE_KEY=<project publishable key>

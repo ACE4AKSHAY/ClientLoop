@@ -11,6 +11,7 @@ venv/
 dist/
 build/
 .next/
+.vercel/
 coverage/
 .pytest_cache/
 .mypy_cache/

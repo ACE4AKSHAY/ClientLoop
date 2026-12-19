@@ -27,6 +27,8 @@ The Backend workflow also runs a Docker Compose smoke test on a fresh GitHub run
 
 ## Current test set
 
+For the personal deployment, run `python -m pytest -q tests/test_hosting.py tests/test_provider_keys.py tests/test_judging.py` from `backend`. The suite checks startup requirements, credential preflight requests from allowed and unrelated origins, and judge restrictions. In `apps/web`, set `VITE_API_URL=https://api.example.test` for the hosted build only and run `npm run build:hosted`. Unset that variable and run `npm run build` again before the local browser suite. CI uses a separate environment for the hosted build.
+
 Run `python -m pytest -q tests/test_judging.py tests/test_contracts.py` from the backend on the disposable database for the judge access and extraction checks. They cover fixture repeatability, missing configuration, membership isolation, expiry, disallowed writes, comparison and recall quotas, a failed provider call, simultaneous reservations for the last action, and the bounded Groq schema retry. The normal browser tests use a separate local workspace. Follow the [hosted rehearsal](judge-access.md#4-rehearse-and-close) for real GitHub sign-in after deployment.
 
 For workspace keys, run `python -m pytest -q tests/test_provider_keys.py tests/test_init_local.py` from `backend` against the disposable database. The tests use simulated sign-in and provider transports. They check the generated encryption key, restricted membership, encrypted storage, rejection of copied ciphertext, provider selection, memory delivery and removal without a fallback to operator credits. Do not supply real keys.
