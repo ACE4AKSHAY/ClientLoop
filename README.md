@@ -4,6 +4,10 @@ ClientLoop turns a client report into a reviewable engineering ticket. It recall
 
 [Local setup](#set-up-a-fresh-local-workspace) · [Keys](#which-keys-do-i-need) · [Shared Supabase workspace](#join-the-shared-supabase-workspace) · [Tests](#run-the-tests)
 
+**Just looking?** Choose **Explore demo** or open [the local read-only demo](http://127.0.0.1:5173/demo). It works with only the web app running. Inspect the Cedar reports, compare saved recommendations and filter seven evidence records without signing in. It uses a fixed synthetic example and makes no calls to the API or AI providers.
+
+For a fresh live run, use the local password and the seeded database with provider keys configured.
+
 ## Set up a fresh local workspace
 
 **No API keys are needed to explore the dashboard, save feedback or run the default tests.** Each developer generates their own local login and database passwords.
@@ -74,10 +78,12 @@ Sign back in and check **Integrations** for the expected services and GitHub rep
 | Dashboard, local search and automated tests | No external keys. Keep `APP_MODE=local` and `MEMORY_PROVIDER=local`. |
 | Analyze feedback or run a comparison | Set `GROQ_API_KEY` for issue extraction. The default model is `openai/gpt-oss-120b`. |
 | Use real Hindsight memory and reflection | Set `MEMORY_PROVIDER=hindsight`, `HINDSIGHT_URL=https://api.hindsight.ai` and `HINDSIGHT_API_KEY`. |
-| Sign in to the local demo with GitHub | Configure [local OAuth](docs/security.md#optional-github-access-to-the-local-demo) and set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and your numeric `LOCAL_GITHUB_ID`. This opens the seeded demo account. |
+| Sign in with GitHub | Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `GITHUB_WORKSPACE_SIGNUP=true` to enable [personal workspaces](docs/security.md#github-workspaces). Alternatively, leave signup off and set `LOCAL_GITHUB_ID` for one local GitHub account. Use the local password for the seed. |
 | Publish GitHub issues | Set `GITHUB_REPOSITORY=owner/repo` to an approved sandbox. For the seed, set `GITHUB_ORGANIZATION_ID=10000000-0000-4000-8000-000000000002`. Use `GITHUB_TOKEN` or `GITHUB_USE_CLI=true` with a signed-in local GitHub CLI. See [GitHub permissions](docs/github-integration.md). |
 
 ## Join the shared Supabase workspace
+
+For a shared team, provision memberships before enabling open signup. With signup enabled, first-time users without a membership get an empty personal workspace.
 
 Supabase dashboard access and ClientLoop membership are separate. To join a running team workspace, you only need the app URL and your GitHub account.
 
