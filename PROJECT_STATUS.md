@@ -2,6 +2,10 @@
 
 ## Current handoff
 
+On `fix/guest-demo-auth-reuse`, entering sign-in three times in one tab reuses one Supabase client and checks the session each time. The regression test reproduced three clients before the change. With the fix, Ruff, 48 backend tests, 11 decision cases, four frontend tests, the production build and eight Chrome scenarios passed. The second-account instructions now distinguish first-time users from existing members.
+
+A local test used disposable PostgreSQL, simulated sign-in and extraction, and local memory. The GitHub CLI read the real repository, collaborators and labels. ClientLoop generated a draft with a confirmed public destination. Another workspace could neither access the connection nor read the ticket. The test stopped at preview. It did not publish an issue or exercise live AI providers.
+
 **Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
 
 GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting.

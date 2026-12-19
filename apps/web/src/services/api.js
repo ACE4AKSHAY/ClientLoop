@@ -37,7 +37,8 @@ export async function start() {
   if (cfg.url && cfg.key) {
     const callback = new URL(location.href);
     const { createClient } = await import("@supabase/supabase-js");
-    supabase = createClient(cfg.url, cfg.key, {
+    // Exiting /demo remounts App in the same tab. Reuse its auth listeners.
+    supabase ??= createClient(cfg.url, cfg.key, {
       auth: {
         flowType: "pkce",
         detectSessionInUrl: true,
