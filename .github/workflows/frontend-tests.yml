@@ -36,6 +36,9 @@ jobs:
       - run: python ../../scripts/migrate.py && python ../../scripts/seed.py
       - run: npm ci
       - run: npm test
+      - run: npm run build:hosted
+        env:
+          VITE_API_URL: https://api.example.test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e

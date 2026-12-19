@@ -27,8 +27,10 @@ test("workspace admin manages keys without showing them again", async ({
         "agent-runs": [],
         settings: {
           name: "Studio",
+          auth: "supabase",
           providers: state,
           memory: "hindsight",
+          hindsight_configured: state.memory_source === "workspace",
           model: state.models[state.ai],
         },
       },
