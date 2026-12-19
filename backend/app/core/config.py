@@ -1,12 +1,15 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Config(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=Path(__file__).resolve().parents[3] / ".env", extra="ignore"
+        env_file=Path(__file__).resolve().parents[3] / ".env",
+        extra="ignore",
+        hide_input_in_errors=True,
     )
     app_mode: Literal["local", "supabase"] = "supabase"
     database_url: str
@@ -16,6 +19,7 @@ class Config(BaseSettings):
     allowed_origin: str = "http://127.0.0.1:5173"
     supabase_url: str = ""
     supabase_publishable_key: str = ""
+    workspace_encryption_key: SecretStr = SecretStr("")
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
     hindsight_url: str = "https://api.hindsight.ai"

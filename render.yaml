@@ -25,13 +25,8 @@ services:
         sync: false
       - key: SUPABASE_PUBLISHABLE_KEY
         sync: false
-      - key: HINDSIGHT_API_KEY
+      - key: WORKSPACE_ENCRYPTION_KEY
         sync: false
-      - key: GROQ_API_KEY
-        sync: false
-      - key: GITHUB_REPOSITORY
-        sync: false
-      - key: GITHUB_ORGANIZATION_ID
-        sync: false
-      - key: GITHUB_TOKEN
-        sync: false
+      - key: GITHUB_WORKSPACE_SIGNUP
+        value: "false"
+      # Optional server defaults and GitHub issue publishing are documented in docs/deployment.md.

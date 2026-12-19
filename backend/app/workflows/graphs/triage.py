@@ -9,8 +9,8 @@ from langgraph.graph import END, START, StateGraph
 from psycopg.types.json import Jsonb
 
 from app.agents.extraction.service import extract
-from app.core.config import cfg
 from app.repositories.db import audit, one, session
+from app.services.providers import credential
 from app.workflows.nodes.decision import assess_cases, retrieve
 from app.workflows.nodes.store import persist, retain
 from app.workflows.state.model import RunState
@@ -27,13 +27,22 @@ def validate(state: RunState):
         )
         if state["memory"] and not f["enabled"]:
             raise HTTPException(409, "Memory disabled")
-        return {"feedback": f}
+        result = {"feedback": f, "provider": "off"}
+        if state["memory"]:
+            result["provider"] = credential(db, "memory").memory_mode
+        return result
 
 
 def extraction(state: RunState):
     before = perf_counter()
-    issues, tokens = extract(state["feedback"]["original_content"])
+    # Never store the key (even encrypted) in graph state, events or results.
+    with session(state["subject"]) as (db, _):
+        ai = credential(db, "ai")
+    text = state["feedback"]["original_content"]
+    issues, tokens = extract(text, account=ai) if ai.managed else extract(text)
     return {
+        "model": ai.model,
+        "ai_provider": ai.provider,
         "issues": issues,
         "model_tokens": tokens,
         "model_ms": round(1000 * (perf_counter() - before)),
@@ -107,9 +116,10 @@ def run(subject, run_id, mode, experiment):
             "off": state["paired"],
             "ticket_ids": state["ticket_ids"],
             "retention": state.get("retention"),
-            "model": cfg.groq_model,
+            "model": state["model"],
+            "ai_provider": state["ai_provider"],
             "tokens": state["model_tokens"],
-            "provider": cfg.memory_provider if mode else "off",
+            "provider": state["provider"],
             "latency_ms": round(1000 * (perf_counter() - start)),
             "decision_ms": sum(
                 e["ms"] for e in state["events"] if e["stage"] in ["extract", "recall", "assess"]

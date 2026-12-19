@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
 import psycopg
 import pytest
 from dotenv import load_dotenv
@@ -57,3 +58,34 @@ def providers(monkeypatch):
 def db(api):
     with session(LOCAL_SUBJECT) as (conn, actor):
         yield conn, actor
+
+
+@pytest.fixture
+def github(monkeypatch):
+    identities = {}
+
+    def register(login, subject=None):
+        subject = str(subject or uuid4())
+        identities[login] = {
+            "id": subject,
+            "email": f"{login}@example.test",
+            "email_confirmed_at": "2026-01-01T00:00:00Z",
+            "identities": [
+                {
+                    "provider": "github",
+                    "provider_id": str(100 + len(identities)),
+                    "user_id": subject,
+                    "identity_data": {"user_name": login},
+                }
+            ],
+        }
+        return {"Authorization": "Bearer " + login}, identities[login]
+
+    def verify(url, headers, **kwargs):
+        user = identities.get(headers["Authorization"].split()[-1])
+        return httpx.Response(200, json=user) if user else httpx.Response(401)
+
+    monkeypatch.setattr(httpx, "get", verify)
+    monkeypatch.setattr(cfg, "supabase_url", "https://example.test")
+    monkeypatch.setattr(cfg, "supabase_publishable_key", "sb_publishable_test")
+    return register

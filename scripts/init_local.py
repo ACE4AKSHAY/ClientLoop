@@ -1,5 +1,6 @@
 """Create local-only settings without overwriting existing values."""
 
+import base64
 import os
 import secrets
 from pathlib import Path
@@ -12,6 +13,7 @@ values = {
     "POSTGRES_PASSWORD": admin,
     "APP_DB_PASSWORD": app,
     "LOCAL_PASSWORD": login,
+    "WORKSPACE_ENCRYPTION_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
     "MIGRATION_DATABASE_URL": f"postgresql://postgres:{admin}@127.0.0.1:55437/postgres",
     "DATABASE_URL": f"postgresql://clientloop_app:{app}@127.0.0.1:55437/postgres",
 }
