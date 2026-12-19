@@ -2,6 +2,8 @@
 
 ## Current handoff
 
+The hosted database rehearsal reproduced a Groq response missing the required decisions array. The extraction fix keeps strict parsing, prompts for empty arrays and retries only that class of HTTP 400 once. All 13 contract cases and Ruff passed. The next live comparison completed with seven eligible sources and a medium-to-high priority change.
+
 Before restarting workers on an older database, apply all outstanding migrations through 20261217123500. See [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
 
 The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode requires explicit workspace membership. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).

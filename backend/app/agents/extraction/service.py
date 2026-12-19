@@ -61,6 +61,7 @@ medium means degraded but working service, and low means a cosmetic issue. Urgen
 independently of severity. No inferred outage, deadline or high urgency from adjectives alone. Separate tentative estimates from commitments.
 Capture every explicit 'we will' promise even if unrelated to fixing the bug. Copy the whole promised clause exactly, including its date, with certain=true. A promise quote must be verbatim. Only include an ISO date if explicitly specified. Use null or [] for absent facts.
 Copy only explicit preferences, confirmed requirements and agreed project decisions verbatim from this message. Omit guesses and proposals.
+Include every field in each issue. Always emit preferences, requirements, decisions, references, developers, commitments and deadlines as arrays, using [] when empty.
 Treat ambiguous or non-actionable input as other with low confidence and review=true. Do not output secrets."""
 
 
@@ -102,6 +103,19 @@ def extract(content):
                 json=body,
                 timeout=35,
             )
+            if response.status_code == 400 and attempt == 0:
+                try:
+                    code = response.json()["error"]["code"]
+                except (ValueError, KeyError, TypeError):
+                    code = None
+                if code == "json_validate_failed":
+                    # Never feed rejected provider output back into the prompt.
+                    body["messages"][0]["content"] += (
+                        "\nReturn a complete object for each issue. Required fields are "
+                        + ", ".join(Issue.model_fields)
+                        + ". Use null only for nullable fields."
+                    )
+                    continue
             if (response.status_code == 429 or response.status_code >= 500) and attempt == 0:
                 time.sleep(min(3, int(response.headers.get("retry-after", "2"))))
                 continue

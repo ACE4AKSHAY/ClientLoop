@@ -1,5 +1,7 @@
 # Agent workflow
 
+Each issue includes every required array, even when empty. If Groq rejects its own structured output with HTTP 400 and `json_validate_failed`, the extractor retries once with a list of required field names. The same two-attempt budget covers network errors and throttling. Rejected output is discarded. A second rejection stops the run before memory or ticket writes.
+
 Intake requires a valid client/project relationship and a verified contact or explicit confirmation. The original message stays intact in PostgreSQL. Only minimized text reaches the extraction provider. Client, project, contact and source IDs come from validated records outside the prompt.
 
 Groq returns strict JSON with up to five issues. Pydantic validates fields and rejects unknown ones. Missing facts stay null. Commitments must quote the message. An issue with confidence below 0.70, an ambiguous category or missing summary requires review. Severity measures impact and urgency measures time pressure. The model has no tools and cannot assign privileges or publish tickets.
