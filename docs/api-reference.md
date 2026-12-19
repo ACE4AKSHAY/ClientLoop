@@ -15,6 +15,11 @@ Start the API and open /docs for the generated schema or /openapi.json for clien
 | Commitments | GET or POST /promises, PATCH /promises/{id} |
 | GitHub | POST /integrations/github/connect, GET /integrations/github/status, DELETE /integrations/github |
 | Workspace | GET or PATCH /settings, GET /audit-logs |
+| Provider keys | PUT or DELETE /integrations/keys/{slot} |
+
+For `slot=ai`, send a JSON object with `provider` set to `groq`, `openai` or `openrouter` and `key` set to the provider credential. For `slot=memory` use `provider=hindsight`. PUT replaces the selected slot. DELETE takes no body. The authenticated admin's workspace is implicit. The password demo and non-admins receive 403. Invalid input returns 422. Missing encryption configuration returns 503 on save. Successful responses contain only `saved` or `removed` set to true.
+
+Read `settings.providers` from the workspace response or `providers` on GET /settings for `editable`, `storage_ready`, `ai`, `models`, `ai_source` and `memory_source`. Each source is `workspace`, `server` or `missing`. A saved credential has not necessarily been accepted by the provider. See [workspace API keys](provider-keys.md).
 
 GET /workspace returns the signed-in member, workspace settings, clients, projects, developers, feedback, ticket summaries, promises and recent agent-runs. The dashboard uses one request and a single scoped connection. Open /tickets/{id} for the full issue, preview and model output. The individual endpoints remain available.
 

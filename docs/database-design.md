@@ -1,5 +1,7 @@
 # Database design
 
+Migration `20261219172609_workspace_provider_credentials.sql` adds the private `clientloop.provider_credentials` table. Each organization has at most one AI slot and one Hindsight slot. The provider and encrypted bytes are separate from generic organization settings. Removing a key clears the ciphertext and leaves a marker so future requests cannot inherit a server key. No keys are seeded or copied from the environment. See [the credential access rules](security.md#provider-credentials).
+
 SQL migrations live in database/migrations. The application uses a private clientloop schema and the limited clientloop_app role. Never run the web app as the schema owner. The migration manager is separate.
 
 Organizations own members, clients, projects and developers. The authenticated subject selects one membership. A transaction-local organization ID scopes reads and writes through row-level policies. Composite foreign keys protect client/project and parent/child links. Feedback text is immutable to the service role. Runs store decisions, evidence references and events. Tickets refer to individual extracted issues and have separate assignments, synchronization and resolution histories. Memories track a source document, time, category and retention state. Audit events are append-only to the app.

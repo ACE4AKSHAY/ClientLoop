@@ -2,7 +2,11 @@
 
 ## Current handoff
 
-Before restarting workers on an older database, apply all outstanding migrations through 20261219161520. See [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
+Before restarting workers on an older database, apply all outstanding migrations through `20261219172609_workspace_provider_credentials.sql`. Keep access to the original Hindsight project for [deletion of pre-upgrade records](docs/memory-architecture.md#sync-and-deletion).
+
+On `feature/workspace-provider-keys`, GitHub workspace admins manage Groq, OpenAI or OpenRouter for extraction and Hindsight Cloud for memory from [Integrations](docs/provider-keys.md). Credentials are encrypted per workspace. Personal workspaces never inherit server keys. The guest snapshot remains offline. Operators must provide a stable backend-only `WORKSPACE_ENCRYPTION_KEY` and explicitly enable personal signup for new accounts. See [deployment and upgrades](docs/deployment.md).
+
+The integrated local run passed migrations, seed, Ruff, 59 backend tests, 11 decision cases, four frontend tests, the production build and nine Chrome scenarios. The new checks used disposable PostgreSQL, simulated GitHub identities and simulated provider responses. They cover key isolation, save, replace, removal, provider selection, and the guest preview with API requests blocked. Live provider authorization, hosted redirects and deployment still need an operator check.
 
 On `fix/guest-demo-auth-reuse`, entering sign-in three times in one tab reuses one Supabase client and checks the session each time. The regression test reproduced three clients before the change. With the fix, Ruff, 48 backend tests, 11 decision cases, four frontend tests, the production build and eight Chrome scenarios passed. The second-account instructions now distinguish first-time users from existing members.
 
@@ -10,7 +14,7 @@ A local test used disposable PostgreSQL, simulated sign-in and extraction, and l
 
 **Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
 
-GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting.
+GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Keep signup off for invitation-only hosting.
 
 On the branch based on upstream main, Ruff, 48 backend tests, 11 decision cases, three frontend tests, the production build and eight browser tests passed. The suite simulates Supabase Auth and uses a disposable PostgreSQL database to test two accounts, concurrent sign-ins, existing team roles and demo isolation.
 

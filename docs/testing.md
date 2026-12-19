@@ -27,6 +27,10 @@ The Backend workflow also runs a Docker Compose smoke test on a fresh GitHub run
 
 ## Current test set
 
+For workspace keys, run `python -m pytest -q tests/test_provider_keys.py tests/test_init_local.py` from `backend` against the disposable database. The tests use simulated sign-in and provider transports. They check the generated encryption key, restricted membership, encrypted storage, rejection of copied ciphertext, provider selection, memory delivery and removal without a fallback to operator credits. Do not supply real keys.
+
+From `apps/web` run `npm run e2e -- provider-keys.spec.js demo.spec.js` to check the Integrations form and the offline guest flow. The key test uses a simulated admin, checks the cleared password fields, replaces and removes a credential, checks browser storage and tests a 390 px viewport. For an optional live rehearsal use a disposable personal workspace and follow [the provider walkthrough](provider-keys.md). Saving alone does not check a provider account or spend credits.
+
 The Playwright tests in `apps/web/e2e/demo.spec.js` enter the guest workspace from the sign-in page and by direct URL with the backend blocked. They check saved recommendations, draft previews, the mobile source filter, exit to sign-in and the absence of workspace requests. The public example lives in `apps/web/src/features/demo/snapshot.js`. Keep it synthetic and review individual fields before changing it. Never dump a database or a raw provider response into the web bundle.
 
 On a disposable database run `python -m pytest -q tests/test_workspaces.py` from backend. Tests use simulated Supabase responses and real PostgreSQL transactions. They check first login, concurrent login, existing team roles, password-demo isolation, scope enforcement and rejected identity claims. The browser test follows a simulated GitHub callback through a failed first dashboard request and a retry, then opens the first-client form.
