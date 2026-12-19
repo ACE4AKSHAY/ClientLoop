@@ -37,7 +37,8 @@ export async function start() {
   if (cfg.url && cfg.key) {
     const callback = new URL(location.href);
     const { createClient } = await import("@supabase/supabase-js");
-    supabase = createClient(cfg.url, cfg.key, {
+    // Exiting /demo remounts App in the same tab. Reuse its auth listeners.
+    supabase ??= createClient(cfg.url, cfg.key, {
       auth: {
         flowType: "pkce",
         detectSessionInUrl: true,
@@ -54,6 +55,8 @@ export async function start() {
     return {
       mode: cfg.mode,
       github: true,
+      githubSignup: cfg.github_signup,
+      openWorkspace: cfg.github_signup && !localToken && !!data.session && !failed,
       authenticated: Boolean(localToken || data.session),
       // Keep the provider callback fixed. Only restore a tab-local workspace path.
       returnPath:
@@ -92,6 +95,6 @@ export async function logout() {
     location.replace("/");
   }
 }
-export function loadData() {
-  return api("workspace");
+export function loadData(openWorkspace = false) {
+  return api("workspace", openWorkspace ? {} : undefined);
 }
