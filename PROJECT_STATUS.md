@@ -4,9 +4,11 @@
 
 **Explore demo** opens `/demo` without authentication. Visitors can inspect a fixed synthetic example with four reports, a saved comparison and seven sources. This preview works with the backend offline. Use **Exit demo** to return to the app. The local password still opens the original editable demo for live comparisons.
 
-GitHub sign-in now opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). The local password still opens the seeded demo. Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting.
+GitHub sign-in opens the account's existing membership or creates an empty personal workspace when [signup is enabled](docs/security.md#github-workspaces). Apply migration 20261219161520 before using this API. Keep signup off for invitation-only hosting.
 
-Tests cover two GitHub identities, simultaneous first sign-ins, membership preservation, local demo isolation and restricted database writes. They use simulated Supabase Auth responses and a disposable PostgreSQL database.
+On the branch based on upstream main, Ruff, 48 backend tests, 11 decision cases, three frontend tests, the production build and eight browser tests passed. The suite simulates Supabase Auth and uses a disposable PostgreSQL database to test two accounts, concurrent sign-ins, existing team roles and demo isolation.
+
+The local fork also passed a real GitHub and Supabase sign-in check in Chrome. The first login opened an empty workspace. After sign-out, the guest demo showed the recorded comparison. The second login returned the same workspace ID. The seeded workspace retained all eight reports. A second live account and hosted redirects remain untested.
 
 The local workspace uses PostgreSQL, Groq, Hindsight and one GitHub sandbox. GitHub sign-in is supported through Supabase, with a password fallback for local demos. Hosted mode defaults to invitation-only access. The Supabase database is provisioned separately. No frontend or API has been deployed. Follow [the walkthrough](docs/user-guide.md), [test report](docs/testing.md) and [release checklist](docs/deployment.md).
 
